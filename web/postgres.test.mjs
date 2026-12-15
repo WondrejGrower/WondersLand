@@ -133,10 +133,12 @@ test('Nostr login restores the same personal and ranked progress across sessions
   const first=await authenticate();assert.match(first.data.npub,/^npub1/);assert.equal(first.data.progress,null);
   const g=new Game(config);g.create('Cross-device fixture',{class:'gardener'});g.p.coins=120;
   assert.equal(g.mineAction('buy',1,now),true);
-  const progress={...g.p,activeRun:{},foreignField:'discarded'};
+  const siege={runs:2,bestWave:3,kills:24,skills:['frost','fork']};
+  const progress={...g.p,activeRun:{},siege:{...siege,foreignField:'discarded'},foreignField:'discarded'};
   assert.equal((await call('save',{revision:0,progress},first.cookie)).status,200);
   assert.equal((await call('save',{revision:0,progress},first.cookie)).status,409);
   assert.equal((await call('save',{revision:1,progress:{...progress,adminTest:true}},first.cookie)).status,400);
+  assert.equal((await call('save',{revision:1,progress:{...progress,siege:{...siege,skills:['unknown']}}},first.cookie)).status,400);
   const ranked=(headers,path,data)=>f.run(async sql=>{
    const board=new PostgresBoard(sql);board.now=()=>now;
    const request=new Request(origin+'/api/verified/'+path,data?{method:'POST',body:JSON.stringify(data),headers:{...headers,origin,'Content-Type':'application/json'}}:{headers});
@@ -154,6 +156,7 @@ test('Nostr login restores the same personal and ranked progress across sessions
   assert.equal(repeated.profile.character.name,'Cross-device fixture');
   const second=await authenticate();assert.equal(second.data.npub,first.data.npub);assert.equal(second.data.progress.coins,20);assert.equal(second.data.progress.mine.active,1);
   assert.equal(second.data.progress.foreignField,undefined);
+  assert.deepEqual(second.data.progress.siege,siege);
   assert.equal((await (await ranked(second.cookie,'profile')).json()).playerId,registered.playerId);
   assert.equal((await call('logout',{},first.cookie)).status,200);
   assert.equal((await (await call('session',undefined,first.cookie)).json()).npub,null);

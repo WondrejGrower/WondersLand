@@ -59,6 +59,10 @@ function personalSave(input){
  if(validated.mine){
   const {owned,active,since,work}=validated.mine;clean.mine={owned,active,since,work};
  }
+ if(validated.siege){
+  const {runs,bestWave,kills,skills}=validated.siege;
+  clean.siege={runs,bestWave,kills,skills};
+ }
  return clean;
 }
 
