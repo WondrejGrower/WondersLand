@@ -69,22 +69,25 @@ try {
   await page.waitForTimeout(140);
   assert.equal(await page.evaluate(() => siegeFixture.game.siege.time), pausedTime);
   await button('pause').click();
-  const target = await screenPoint(page, mobile ? 'center' : 'enemy');
+  const target = await screenPoint(page, 'center');
   const cdp = mobile ? await page.context().newCDPSession(page) : null;
   const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   if (mobile) {
    await touch('touchStart', [{ ...target, id: 1 }]);
   } else {
+   const enemy = await screenPoint(page, 'enemy');
+   await page.mouse.move(enemy.x, enemy.y);
+   assert.equal(await page.evaluate(() => siegeFixture.game.siege.attackTimer),0,'hovering an enemy cannot fire');
    await page.mouse.move(target.x, target.y);
    await page.mouse.down();
   }
   const aim = await page.evaluate(() => siegeFixture.game.siege.aimPoint);
-  assert.ok(mobile ? Math.hypot(aim.x, aim.y) < 2 : Math.hypot(aim.x, aim.y) > 50);
+  assert.ok(Math.hypot(aim.x, aim.y) < 2);
   await page.waitForFunction(() => siegeFixture.game.siege.beat?.until <= .13 && siegeFixture.game.siege.beat.until > -.03);
   assert.deepEqual(await page.evaluate(() => {
    const s = siegeFixture.game.siege;
    return [s.shots.length, s.kills, s.attackTimer];
-  }), [0,0,0], 'empty held aim and desktop mouse-down cannot fire');
+  }), [0,0,0], 'holding the aim over empty ground cannot fire');
   const rune = mobile ? await screenPoint(page, 'rune') : null;
   if (mobile) {
    await touch('touchStart', [{ ...target,id:1 },{ ...rune,id:2 }]);
@@ -106,7 +109,17 @@ try {
    await touch('touchCancel', []);
    assert.equal(await page.evaluate(() => siegeFixture.game.siege.attackTimer),0,'cancelled touch cannot fire');
   } else {
+   const enemy = await screenPoint(page, 'enemy');
+   await page.mouse.move(enemy.x,enemy.y);
+   await page.waitForFunction(() => siegeFixture.game.siege.attackTimer > 0&&siegeFixture.game.siege.aimHeld);
+   await page.mouse.move(target.x,target.y);
+   await page.waitForFunction(() => !siegeFixture.game.siege.attackTimer);
    await page.mouse.up();
+   assert.deepEqual(await page.evaluate(() => {
+    const s = siegeFixture.game.siege;
+    return [s.aimHeld,s.attackTimer];
+   }),[false,0],'releasing after held aim cannot add a shot');
+   await page.mouse.click(target.x,target.y);
    await page.waitForFunction(() => siegeFixture.game.siege.attackTimer > 0);
    await page.waitForFunction(() => !siegeFixture.game.siege.attackTimer);
    await page.keyboard.press('Enter');

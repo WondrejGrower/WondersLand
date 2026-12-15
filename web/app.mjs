@@ -386,7 +386,7 @@ function menuHtml(){const g=game,d=g.p;
  if(overlay==='help')return title(t('A small field guide'))+
   p(t('Start Siege from Base Camp. Pick a temporary power after each wave.'))+
   p(t('Touch: hold the aiming circle over enemies to shoot. Tap the rune with a second finger as its rings meet.'))+
-  p(t('Desktop: click to shoot or aim with the arrows and press Enter. Press Space when the rune rings meet.'))+
+  p(t('Desktop: hold the left mouse button to shoot at enemies in the circle. Click or press Enter for one shot. Press Space when the rune rings meet.'))+
   p(t('Forest run is available from the camp menu. Jump with Space, Up or a tap. P / Esc pauses, B returns to camp.'))+
   button(t('Back'),'back');
  if(g.phase==='siege')return siegeMenu();
@@ -409,7 +409,7 @@ function menuHtml(){const g=game,d=g.p;
  if(g.station==='wardrobe')return inventoryHtml(true);
  if(g.station==='portal')return title(t('Mempool Siege'))+
   p(t('Defend the shrine. Every creature is born from a recent Bitcoin transaction.'))+
-  p(t(touchMedia.matches?'Touch: hold the aiming circle over enemies to shoot. Tap the rune with a second finger as its rings meet.':'Desktop: click to shoot or aim with the arrows and press Enter. Press Space when the rune rings meet.'))+
+  p(t(touchMedia.matches?'Touch: hold the aiming circle over enemies to shoot. Tap the rune with a second finger as its rings meet.':'Desktop: hold the left mouse button to shoot at enemies in the circle. Click or press Enter for one shot. Press Space when the rune rings meet.'))+
   '<button class="siege-start" type="button" data-action="siege-start">'+escape(t('Defend the shrine'))+'</button>'+
   button(t('Forest run'),'run','false')+button(t('Back'),'close');
  let html=title(t(stationNames[g.station]));
@@ -590,10 +590,10 @@ $('scene').onpointerdown=e=>{
    return;
   }
   if(!e.isPrimary)return;
-  siegePointer={id:e.pointerId,type:e.pointerType};
+  siegePointer={id:e.pointerId,type:e.pointerType,time:e.timeStamp,x:e.clientX,y:e.clientY};
   e.currentTarget.setPointerCapture(e.pointerId);
   e.currentTarget.focus({preventScroll:true});
-  game.siege.aim(point.x,point.y,e.pointerType==='touch');
+  game.siege.aim(point.x,point.y,e.pointerType==='touch'||e.pointerType==='mouse');
   return;
  }
  if(game.phase==='running'){game.jump();return;}
@@ -612,18 +612,21 @@ $('scene').onpointerdown=e=>{
 $('scene').onpointermove=e=>{
  if(game.phase!=='siege'||game.siege.status!=='fighting'||!$('sheet').hidden)return;
  if(siegePointer?e.pointerId!==siegePointer.id:e.pointerType!=='mouse')return;
+ if(siegePointer?.type==='mouse'&&!(e.buttons&1))cancelSiegeAim();
  const {x,y}=siegePoint(e);
- game.siege.aim(x,y,e.pointerType==='touch');
+ game.siege.aim(x,y,siegePointer?.type==='touch'||siegePointer?.type==='mouse');
 };
 $('scene').onpointerup=e=>{
  if(game.phase==='siege'){
-  if(e.pointerId!==siegePointer?.id)return;
+  const pointer=siegePointer;
+  if(e.pointerId!==pointer?.id)return;
   siegePointer=null;
   if(e.pointerType==='touch'){game.siege.clearAim();return;}
   if($('sheet').hidden&&game.siege.status==='fighting'){
    const {x,y}=siegePoint(e);
    game.siege.aim(x,y);
-   game.siege.fire();
+   const click=e.timeStamp-pointer.time<=250&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)<=8;
+   if(e.pointerType!=='mouse'||click)game.siege.fire();
   }
   if(e.pointerType!=='mouse')game.siege.clearAim();
   return;
@@ -730,7 +733,7 @@ function paintSiegeHud(){
  setText('siege-pause',t('Pause'));
  const latest=siege.latestEnemy;
  setText('siege-latest',latest?t('Incoming: %1 · %2 sats',t(latest.name),int(latest.sats)):'');
- setText('siege-input-hint',t(touchMedia.matches?'Hold aim to shoot · Tap the rune with a second finger':'Click to shoot · Press Space as the rune rings meet'));
+ setText('siege-input-hint',t(touchMedia.matches?'Hold aim to shoot · Tap the rune with a second finger':'Hold the left mouse button to shoot · Space for runes'));
  setHidden('siege-input-hint',siege.wave>1);
  setText('siege-feedback',t(beatLabels[siege.beatFeedback]||''));
 }

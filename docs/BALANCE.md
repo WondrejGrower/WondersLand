@@ -29,9 +29,10 @@ Nepřátelé přicházejí od viditelných okrajů. Jejich rychlost od vstupu
 ke svatyni se přizpůsobí délce cesty, aby otočení displeje nezkrátilo dobu
 na reakci. Střela dopadne do zaměřeného kruhu,
 zasáhne nepřátele v dosahu 31 světových pixelů a má základní poškození 18.
-Na mobilu hra střílí, když hráč drží prst a kruh se dotýká nepřítele. Při
-trvajícím zaměření se další střela odpálí po dobití. Na PC může hráč vystřelit myší nebo
-zamířit šipkami a stisknout Enter. Při spojení kruhů hráč klepne na runu druhým
+Hra střílí, když hráč drží prst nebo levé tlačítko myši a kruh se dotýká
+nepřítele. Při trvajícím zaměření se další střela odpálí po dobití.
+Krátký klik nebo Enter vystřelí jednou, šipky posouvají zaměřovač.
+Při spojení kruhů hráč klepne na runu druhým
 prstem během míření nebo stiskne mezerník. Běžné trefení má okno ±180 ms,
 přesné ±75 ms. Přesná trefa dává
 2,5násobek poškození střely a vrací pět životů.
