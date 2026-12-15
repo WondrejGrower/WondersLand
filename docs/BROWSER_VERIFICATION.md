@@ -397,3 +397,16 @@ to camp. Production Chromium verified a live mempool enemy, manual attack
 and independent rune activation with keyboard and multitouch. Locally,
 all 97 tests, viewport rotation, browser journeys, npm audit and the
 checked deployment dry-run passed.
+
+## Held touch aim · 2026-12-15
+
+Cloudflare release `5aed364` served matching application, simulation, balance
+and Czech translations for `wl-siege-4`. Production Chromium verified a shot
+while the first touch was still held, an independent second-touch rune, and
+desktop manual fire. Production WebKit with an iPhone 14 viewport accepted
+touch targeting after entering the full-screen arena. All 98 tests, phone
+portrait and landscape checks, npm audit and checked deploy dry-run passed.
+
+The Supabase deployment connector returned an internal error. The client
+input release uses the existing progress format and Journey-12 Ranked
+protocol. Production account sessions and the Ranked API responded normally.
