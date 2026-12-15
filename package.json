@@ -39,7 +39,7 @@
     "@noble/curves": "2.2.0",
     "@scure/base": "2.0.0",
     "esbuild": "0.28.2",
-    "playwright": "1.64.1",
+    "playwright": "1.66.0",
     "postgres": "4.1.1",
     "wrangler": "4.173.1"
   }
