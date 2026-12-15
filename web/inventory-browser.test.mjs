@@ -45,8 +45,24 @@ try{
  // All five training stats explain their actual effects, in both languages.
  await page.evaluate(()=>{const p=JSON.parse(localStorage.getItem('wl-v2:wl-progress'));p.runs=1;p.totalDistance=7000;p.bestDistance=3500;p.unlocked=['training'];p.announcements=[];localStorage.setItem('wl-v2:wl-progress',JSON.stringify(p));});await page.reload();await page.waitForFunction(()=>document.body.dataset.ready==='true');await page.setViewportSize({width:1280,height:800});
  const box=await page.locator('#scene').boundingBox();await clickStation(page,'training');await page.waitForTimeout(2400);await page.keyboard.press('e');await page.waitForSelector('[data-action=buy]');
- const config=await page.evaluate(async()=>await(await fetch('/balance.json')).json());for(const stat of config.workshop)assert.equal(await page.getByText(stat.description,{exact:true}).count(),1);await page.screenshot({path:'docs/browser/training-info-en.png'});
- await page.keyboard.press('F10');await page.locator('[data-action=language][data-arg=cs]').click();await page.keyboard.press('Escape');const cs=await page.evaluate(async()=>await(await fetch('/cs.json')).json());for(const stat of config.workshop)assert.equal(await page.getByText(cs[stat.description],{exact:true}).count(),1);await page.screenshot({path:'docs/browser/training-info-cs.png'});
+ const config=await page.evaluate(async()=>await(await fetch('/balance.json')).json());
+ assert.equal(await page.locator('[data-training-attribute]').count(),5);
+ const strength=page.locator('[data-training-attribute=strength]');
+ assert.match(await strength.textContent(),/18 → 18\.21/);
+ const bank=(await save()).coins;
+ await strength.locator('[data-action=buy]').click();
+ assert.equal((await save()).coins,bank-50);
+ assert.equal((await save()).workshop.strength,1);
+ assert.match(await strength.textContent(),/18\.21 → 18\.41/);
+ for(const stat of config.workshop)assert.equal(await page.getByText(stat.description,{exact:true}).count(),1);
+ await page.screenshot({path:'docs/browser/training-info-en.png'});
+ await page.keyboard.press('F10');await page.locator('[data-action=language][data-arg=cs]').click();await page.keyboard.press('Escape');
+ const cs=await page.evaluate(async()=>await(await fetch('/cs.json')).json());
+ for(const stat of config.workshop)assert.equal(await page.getByText(cs[stat.description],{exact:true}).count(),1);
+ assert.match(await strength.textContent(),/18,21 → 18,41/);
+ await page.setViewportSize({width:320,height:710});
+ assert.equal(await page.evaluate(()=>document.querySelector('#menu').scrollWidth<=document.querySelector('#menu').clientWidth),true);
+ await page.screenshot({path:'docs/browser/training-info-cs.png'});
  assert.equal(await page.locator('#error').isVisible(),false);assert.deepEqual(errors,[]);
  // Render the shared art directly for the visual verification contact sheet.
  await page.setViewportSize({width:1200,height:900});await page.evaluate(async()=>{const {character}=await import('/pixels.mjs');const cfg=await(await fetch('/balance.json')).json();const canvas=document.createElement('canvas');canvas.id='contact';canvas.width=1200;canvas.height=900;canvas.style='position:fixed;inset:0;z-index:50;width:1200px;height:900px';document.body.append(canvas);const ctx=canvas.getContext('2d');ctx.fillStyle='#20332d';ctx.fillRect(0,0,1200,900);for(let i=0;i<28;i++){ctx.save();ctx.translate((i%8)*150+25,Math.floor(i/8)*220+20);ctx.scale(4,4);character(ctx,0,0,{hair:'#5e3936',skin:'#dfaf87',hairStyle:i<16?i:0},i%6,false,false,i<16?'idle':i<22?'run':['idle','idle','jump','fall','land','hit'][i-22],cfg.starterEquipment);ctx.restore();}});await page.locator('#contact').screenshot({path:'docs/browser/character-poses.png'});

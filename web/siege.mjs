@@ -5,6 +5,14 @@ const spawnMargin = 20;
 const referenceApproach = 190;
 const nextAngle = Math.PI * (3 - Math.sqrt(5));
 
+export const siegeAttributes = {
+ strength: (rules, level = 0, ember = 0) => rules.damage * (1 + .0115 * level + ember / 100),
+ agility: (rules, level = 0, quickdraw = 0) => rules.attackInterval / (1 + .006 * level + quickdraw / 100),
+ magnet: (_, level = 0) => arcRadius + .35 * level,
+ luck: (_, level = 0) => .007 * level,
+ yield: (_, level = 0, bounty = 0) => 1 + .005 * level + bounty / 100
+};
+
 function edgeDistance(field, dx, dy, margin = 0) {
  return Math.min((field.width / 2 - margin) / Math.abs(dx),
   (field.height / 2 - margin) / Math.abs(dy));
@@ -127,12 +135,11 @@ export class Siege {
  }
 
  get damage() {
-  return Math.round(this.rules.damage * (1 + .0115 * (this.levels.strength || 0) + this.effect('ember') / 100));
+  return siegeAttributes.strength(this.rules, this.levels.strength, this.effect('ember'));
  }
 
  get attackDelay() {
-  const haste = .006 * (this.levels.agility || 0) + this.effect('quickdraw') / 100;
-  return this.rules.attackInterval / (1 + haste);
+  return siegeAttributes.agility(this.rules, this.levels.agility, this.effect('quickdraw'));
  }
 
  get gold() {
@@ -253,7 +260,7 @@ export class Siege {
    const target = hits.reduce((closest, enemy) =>
     distanceFromEnemy(point, enemy) < distanceFromEnemy(point, closest) ? enemy : closest);
    const arcDistance = enemy => Math.hypot(enemy.x - target.x, enemy.y - target.y);
-   const range = arcRadius + .35 * (this.levels.magnet || 0);
+   const range = siegeAttributes.magnet(this.rules, this.levels.magnet);
    const neighbors = this.enemies.filter(enemy => !hits.includes(enemy) && arcDistance(enemy) <= range);
    neighbors.sort((a, b) => arcDistance(a) - arcDistance(b));
    for (const enemy of neighbors.slice(0, limit)) this.strike(enemy, Math.ceil(damage / 2), target);
@@ -274,7 +281,7 @@ export class Siege {
    if (enemy.health > 0) return true;
    this.kills++;
    this.lastDefeated = enemy;
-   this.goldMilli += Math.round(1000 * enemy.gold * (1 + .005 * (this.levels.yield || 0) + this.effect('bounty') / 100));
+   this.goldMilli += Math.round(1000 * enemy.gold * siegeAttributes.yield(this.rules, this.levels.yield, this.effect('bounty')));
    return false;
   });
  }
@@ -290,7 +297,7 @@ export class Siege {
   this.status = 'upgrade';
   this.beat = null;
   const pool = this.rules.skills.filter(skill => (this.ranks[skill.id] || 0) < skill.effects.length);
-  const count = this.queue.random() < .007 * (this.levels.luck || 0) ? 4 : 3;
+  const count = this.queue.random() < siegeAttributes.luck(this.rules, this.levels.luck) ? 4 : 3;
   this.offers = [];
   while (pool.length && this.offers.length < count) {
    const [skill] = pool.splice(Math.floor(this.queue.random() * pool.length), 1);

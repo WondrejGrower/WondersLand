@@ -90,6 +90,32 @@ test('a siege pays once, preserves runner records and stages camp unlocks', () =
  assert.deepEqual(saved.announcements, ['wardrobe']);
 });
 
+test('buying the first training levels permanently improves the next siege', () => {
+ const game = character();
+ game.receive(rows);
+ game.startSiege(7);
+ tickUntil(game, () => game.siege.totalSpawns === 1);
+ game.camp();
+ assert.ok(game.has('training'));
+ game.p.coins = 100;
+ assert.ok(game.buy('strength'));
+ assert.ok(game.buy('agility'));
+ assert.equal(game.p.coins, 0);
+
+ const restored = new Game(config, structuredClone(game.p));
+ restored.receive(rows);
+ restored.startSiege(7);
+ tickUntil(restored, () => restored.siege.totalSpawns === 1);
+ const siege = restored.siege;
+ const enemy = siege.enemies[0];
+ enemy.health = 100;
+ fireAtFirstEnemy(siege);
+ tickUntil(restored, () => enemy.health < 100);
+ assert.ok(100 - enemy.health > rules.damage);
+ assert.ok(siege.attackDelay < rules.attackInterval);
+ assert.deepEqual(restored.p.workshop,{strength:1,agility:1});
+});
+
 test('a live enemy can defeat the shrine and remains traceable on the result', () => {
  const game = character();
  const row = tx(1, '100000000000');

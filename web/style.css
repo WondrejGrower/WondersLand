@@ -319,6 +319,43 @@ body.siege-view > main { position: relative; inset: auto; }
 #menu .row > div { flex: 1; min-width: 0; }
 #menu .row button { width: 155px; flex-shrink: 0; margin: 0; }
 #menu .row small { display: block; color: var(--muted); margin-top: 4px; }
+.training-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 16px;
+}
+#menu .training-heading h2 { margin: 0; }
+#training-coins { color: var(--gold); font-size: 13px; font-variant-numeric: tabular-nums; }
+.training-upgrades { display: grid; gap: 8px; }
+.training-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #192b23;
+}
+.training-stat h3 { margin: 0 0 2px; font-size: 15px; }
+.training-stat small { color: var(--muted); font-size: 12px; }
+#menu .training-stat button { width: auto; margin: 0; padding-inline: 9px; font-size: 13px; }
+.training-effect {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 8px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.training-effect > span { color: var(--muted); }
+.training-effect > strong { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.training-effect > small { grid-column: 1 / -1; }
 #menu .roles, #menu .frame-rates { display: flex; gap: 8px; }
 #menu .roles button, #menu .frame-rates button { flex: 1; min-width: 0; width: auto; overflow-wrap: anywhere; }
 #menu .frame-rates button { margin: 0; }

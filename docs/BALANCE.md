@@ -8,7 +8,7 @@ This document describes the implementation, not a promise of calibrated playtime
 Security update: verified server progression and historical community records
 are now separate; see the monthly-record section below.
 
-## Obléhání mempoolu · `wl-siege-4`
+## Obléhání mempoolu · `wl-siege-5`
 
 Tlačítko **Bránit svatyni** v táboře zahájí osobní obranu. Každý nepřítel pochází
 z jedné skutečné nedávné transakce a přebírá její TXID a přesnou částku
@@ -39,9 +39,12 @@ přesné ±75 ms. Přesná trefa dává
 
 Po vlně se vybírá dočasné vylepšení. Jinovatka II společně s Řetězovým
 bleskem II šíří zpomalení přes bleskové zásahy. Zvolené schopnosti se objeví
-v knize schopností v domově. Síla přidává základní poškození, Obratnost rychlost
-střelby, Magnetismus dosah blesku, Štěstí šanci na čtvrtou volbu a Výnos
-mince za poražené nepřátele.
+v knize schopností v domově. Na Cvičišti mají trvalá vylepšení obrany vlastní
+přehled s aktuální hodnotou a přínosem další úrovně. Každý bod Síly přidá
+1,15 % základního poškození se zlomkovou přesností. Obratnost zrychluje
+střelbu, Magnetismus zvyšuje dosah Řetězového blesku, Štěstí šanci na čtvrtou
+volbu a Výnos mince za poražené nepřátele. Zakoupené úrovně platí od dalšího
+obléhání a používají se také v Běhu lesem.
 
 Mince a oblečení se ukládají po vlně a při ukončení obrany. Cvičiště je
 k dispozici po první odehrané obraně, Šatník po jedné vyhrané vlně a Runová

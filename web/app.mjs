@@ -7,6 +7,7 @@ import {VerifiedClient} from './verified-client.mjs';
 import {Game,fresh,migrate,plant} from './core.mjs';
 import {drawCamp,drawRun} from './art.mjs';
 import {drawSiege,siegeViewport} from './siege-art.mjs';
+import {siegeAttributes} from './siege.mjs';
 import {descriptor} from './plant-visual.mjs';
 import {inputKey} from './input.mjs';
 import {readJson} from './limits.mjs';
@@ -250,6 +251,62 @@ function skillBookHtml(){
 function siegeSkillText(skill,rank=skill.rank){
  return t(skill.description,skill.effects?.[rank-1]);
 }
+const siegeTrainingMetrics={
+ strength:{label:'Damage per shot'},
+ agility:{label:'Time between shots',scale:1000,unit:' ms'},
+ magnet:{label:'Lightning chain range',unit:' px',note:'Applies when you choose Forked lightning.'},
+ luck:{label:'Chance of a fourth skill choice',scale:100,unit:' %'},
+ yield:{label:'Extra gold per kill',baseline:1,scale:100,unit:' %'}
+};
+function trainingHtml(g){
+ const attributes=config.workshop.filter(stat=>g.has(stat.id));
+ const number=new Intl.NumberFormat(language,{maximumFractionDigits:2});
+ const buy=stat=>{
+  const cost=g.price(stat.id);
+  return button(cost<0?t('Max'):t('Buy · %1',coin(cost)),'buy',stat.id,cost<0||g.p.coins<cost);
+ };
+ let html=title(t('Training Grounds'));
+ if(!g.replay){
+  html+='<div class="training-heading"><h2>'+escape(t('Permanent Siege upgrades'))+'</h2>'+
+   '<span id="training-coins" aria-live="polite">'+escape(t('Available to spend: %1',adminTest?'∞':coin(g.p.coins)))+'</span></div>'+
+   p(t('Purchased levels apply from your next Siege.'))+'<div class="training-upgrades">';
+  for(const stat of attributes){
+   const level=g.p.workshop[stat.id]||0;
+   const metric=siegeTrainingMetrics[stat.id];
+   const value=rank=>{
+    const raw=siegeAttributes[stat.id](config.siege,rank);
+    return number.format((raw-(metric.baseline||0))*(metric.scale||1))+(metric.unit||'');
+   };
+   const values=level===stat.max?value(level):value(level)+' → '+value(level+1);
+   html+=`<article class="training-stat" data-training-attribute="${stat.id}" aria-labelledby="training-stat-${stat.id}">
+    <div><h3 id="training-stat-${stat.id}">${escape(t(stat.name))}</h3>
+    <small>${escape(t('Level %1 / %2',level,stat.max))}</small></div>
+    ${buy(stat)}
+    <div class="training-effect"><span>${escape(t(metric.label))}</span><strong>${escape(values)}</strong>
+    ${metric.note?'<small>'+escape(t(metric.note))+'</small>':''}</div>
+   </article>`;
+  }
+  html+='</div>';
+ }
+ const forest=attributes.map(stat=>{
+  const level=g.p.workshop[stat.id]||0,next=Math.min(stat.max,level+1);
+  const effect=stat.id==='strength'?
+   t('Basic Jump without skills %1 → %2 px',number.format(g.jumpHeight(level)),number.format(g.jumpHeight(next))):
+   t(stat.id==='agility'?'Time slowdown %1 → %2%':'Effect %1 → %2',
+    number.format(g.bonus(stat.id)*100),number.format(g.bonus(stat.id,next)*100))+(stat.id==='agility'?'':' %');
+  return '<div class="row"><div>'+escape(t(stat.name)+' · '+level+' / '+stat.max)+
+   '<small>'+escape(t(stat.description))+'</small><small>'+escape(effect)+'</small></div>'+
+   (g.replay?buy(stat):'')+'</div>';
+ }).join('');
+ html+=g.replay?'<h2>'+escape(t('Permanent character development'))+'</h2>'+forest:
+  '<details><summary>'+escape(t('Effects of these levels in Forest run'))+'</summary>'+forest+'</details>';
+ return html+'<h2>'+escape(t('Forest run practice'))+'</h2>'+
+  p(t('Choose a model to practice repeatedly, or try them all. Uses your current attributes and equipment, without random skill upgrades. No permanent rewards.'))+
+  button(t('Try all models'),'practice','all')+'<div class="item-grid">'+config.trainingModels.map(model=>
+   '<div><canvas data-training-model="'+model.id+'" width="128" height="100" aria-hidden="true"></canvas>'+
+   button(t('Try %1',t(model.name))+' · '+plant(model.sats,config).h+' px','practice',model.id)+'</div>').join('')+
+  '</div>'+button(t('Back')+' · Esc','close');
+}
 function siegeMenu(){
  const siege=game.siege;
  if(siege.status==='fighting')return '';
@@ -407,6 +464,7 @@ function menuHtml(){const g=game,d=g.p;
  if(!g.station)return '';
  if(g.station==='mine'&&g.canMine()&&!verified.active)return mineHtml();
  if(g.station==='wardrobe')return inventoryHtml(true);
+ if(g.station==='training')return trainingHtml(g);
  if(g.station==='portal')return title(t('Mempool Siege'))+
   p(t('Defend the shrine. Every creature is born from a recent Bitcoin transaction.'))+
   p(t(touchMedia.matches?'Touch: hold the aiming circle over enemies to shoot. Tap the rune with a second finger as its rings meet.':'Desktop: hold the left mouse button to shoot at enemies in the circle. Click or press Enter for one shot. Press Space when the rune rings meet.'))+
@@ -415,8 +473,6 @@ function menuHtml(){const g=game,d=g.p;
  let html=title(t(stationNames[g.station]));
  if(g.station==='home')html+=p(t('Your supplies and equipment survive each expedition.'))+p(t('Best run: %1 m · total live distance: %2 m',int(d.bestDistance),int(d.totalDistance)))+button(t('Skill book'),'skill-book');
  if(g.station==='home'&&d.siege)html+=p(t('Siege record: %1 waves · %2 enemies defeated',int(d.siege.bestWave),int(d.siege.kills)));
- if(g.station==='training'&&!g.replay)html+=p(t('In Siege, Strength increases damage, Agility speeds up shots, Magnetism extends lightning chains, Luck can add a fourth upgrade choice and Yield increases kill rewards.'));
- if(g.station==='training'){html+='<h2>'+t('Permanent character development')+'</h2>';for(const b of config.workshop.filter(b=>g.has(b.id))){const level=d.workshop[b.id]||0,cost=g.price(b.id);html+=`<div class="row"><div>${escape(t(b.name))} · ${level} / 50<small class="stat-description">${escape(t(b.description))}</small><small>${b.id==='strength'?escape(t('Basic Jump without skills %1 → %2 px',new Intl.NumberFormat(language,{minimumFractionDigits:1,maximumFractionDigits:1}).format(g.jumpHeight(level)),new Intl.NumberFormat(language,{minimumFractionDigits:1,maximumFractionDigits:1}).format(g.jumpHeight(Math.min(50,level+1))))):escape(t(b.id==='agility'?'Time slowdown %1 → %2%':'Effect %1 → %2',new Intl.NumberFormat(language,{maximumFractionDigits:2}).format(g.bonus(b.id)*100),new Intl.NumberFormat(language,{maximumFractionDigits:2}).format(b.effect*(b.curve==='sqrt'?Math.sqrt(Math.min(50,level+1)/50):b.curve==='quadratic'?(Math.min(50,level+1)/50)**2:Math.min(50,level+1)/50)*100)))}${b.id==='agility'||b.id==='strength'?'':' %'}</small></div>${button(cost<0?t('Max'):t('Buy · %1',coin(cost)),'buy',b.id,cost<0||d.coins<cost)}</div>`;}html+='<h2>'+t('Test your build')+'</h2>'+p(t('Choose a model to practice repeatedly, or try them all. Uses your current attributes and equipment, without random skill upgrades. No permanent rewards.'))+button(t('Try all models'),'practice','all')+'<div class="item-grid">'+config.trainingModels.map(m=>'<div><canvas data-training-model="'+m.id+'" width="128" height="100" aria-hidden="true"></canvas>'+button(t('Try %1',t(m.name))+' · '+plant(m.sats,config).h+' px','practice',m.id)+'</div>').join('')+'</div>';}
  if(g.station==='forge'){html+=p(t('Craft equipment for your expeditions.'));for(const item of config.items.filter(i=>g.has(i.feature)||d.owned.includes(i.id)))html+='<h2>'+t(item.name)+'</h2>'+p(t(item.id==='hands'?'Collection range +10%':'Jump height +5%. Recipe: 1,500 m in one live run.'))+button(d.owned.includes(item.id)?t('Owned'):t('Craft · %1',coin(item.cost)),'craft',item.id,d.owned.includes(item.id)||d.coins<item.cost||!!(item.recipe&&!d.recipes.includes(item.id)&&d.bestDistance<Number(item.recipe.split(':')[1])));if(g.has('diamond'))html+=p(t('Diamond Hands Set: equip both pieces for one rescue.'));}
  if(g.station==='library'){const slots=1+Number(g.has('research2'))+Number(g.has('research3'));html+=p(t('Research slots: %1 · seeds: %2',slots,d.seeds))+p(t('Research continues while the application is closed.'));for(const r of config.research.filter(r=>r.id!=='stable'||g.has('diamond'))){const job=d.research.find(j=>j.id===r.id),done=d.completed.includes(r.id);html+='<h2>'+t(r.name)+'</h2>'+p(coin(r.cost)+' · '+seedCount(r.seeds)+' · '+r.seconds/60+' min')+(job?p(t('Remaining: %1 s',Math.max(0,Math.ceil(job.end-d.lastClock)))):'')+button(t(done?'Complete':job?'In progress':'Start research'),'research',r.id,done||!!job||d.coins<r.cost||d.seeds<r.seeds||d.research.length>=slots);}
  if(d.completed.includes('stable')){html+=p(t('Exclude one skill (at least three must remain)'));const available=config.skills.filter(s=>(s.unlock==='base'||d.completed.includes(s.unlock))&&(s.id!=='jetpack'||g.has('diamond')));for(const s of available)html+=button(t(s.name),'exclude',s.id,available.length<=3&&d.excluded!==s.id,d.excluded===s.id);}}
