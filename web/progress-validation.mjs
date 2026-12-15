@@ -30,6 +30,12 @@ function validateProgress(input,config){
  if(input.milestones!==undefined)list(input.milestones,128,function(x){return text(x,64)&&/^(T[1-6]:[0-9]{1,8}|distance:[0-9]{1,10})$/.test(x);});
  if(input.paidRuns!==undefined)list(input.paidRuns,128,function(x){return text(x,128)&&x.length>0;});
  if(input.records!==undefined){if(!object(input.records)||Object.keys(input.records).length>2048)bad();for(var key of Object.keys(input.records))if(!text(key,160)||!number(input.records[key],2000000000,true))bad();}
+ if(input.siege!==undefined){
+  const siege=input.siege;
+  if(!object(siege)||!number(siege.runs,2000000000,true)||!number(siege.kills,2000000000,true)||!number(siege.bestWave,10000,true))bad();
+  const skills=config.siege.skills.map(skill=>skill.id);
+  list(siege.skills,skills.length,id=>known(id,skills));
+ }
  if(input.research!==undefined)list(input.research,3,function(j){if(!object(j)||!known(j.id,ids('research'))||!number(j.started,4102444800,false)||!number(j.end,4102444800,false))return false;var spec=config.research.filter(function(x){return x.id===j.id;})[0];return Math.abs(j.end-j.started-spec.seconds)<0.001;});
  if(input.schemaVersion===5){if(input.inventory!==undefined)list(input.inventory,128,function(x){return text(x,96);});if(input.equipment!==undefined){if(!object(input.equipment))bad();for(var key of Object.keys(input.equipment))if(Object.keys(config.starterEquipment).indexOf(key)<0||(input.equipment[key]!==null&&!text(input.equipment[key],96)))bad();}}
  if(input.mine!==undefined){

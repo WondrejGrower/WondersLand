@@ -8,6 +8,39 @@ This document describes the implementation, not a promise of calibrated playtime
 Security update: verified server progression and historical community records
 are now separate; see the monthly-record section below.
 
+## Obléhání mempoolu · `wl-siege-1`
+
+U brány v táboře lze zahájit osobní obranu svatyně. Každý nepřítel pochází
+z jedné skutečné nedávné transakce a přebírá její TXID a přesnou částku
+v satoshi jako řetězec. Stejná transakce se v jedné obraně neobjeví dvakrát.
+Pokud nové transakce dojdou, už přítomní nepřátelé se dobojují. Hra pak
+počká na doplnění zásoby. Velikost obra se nikdy neposuzuje podle síly hráče.
+
+| Součet výstupů od (sat) | Nepřítel | Základní životy | Mince za poražení |
+| ---: | --- | ---: | ---: |
+| 0 | Trnový roztoč | 17 | 2 |
+| 1 000 000 | Trnovec | 30 | 3 |
+| 100 000 000 | Kořenový golem | 65 | 6 |
+| 100 000 000 000 | Strážce sekvojí | 145 | 15 |
+
+První vlna má šest nepřátel. Každá další přidává dva do limitu 18 a
+zvyšuje odolnost nepřátel. Bug automaticky střílí na nejbližšího nepřítele
+nebo do vybraného směru. Při spojení kruhů lze klepnout na runu nebo stisknout
+mezerník. Běžné trefení má okno ±180 ms, přesné ±75 ms. Přesná trefa dává
+2,5násobek poškození střely a vrací pět životů.
+
+Po vlně se vybírá dočasné vylepšení. Jinovatka II společně s Řetězovým
+bleskem II šíří zpomalení přes bleskové zásahy. Zvolené schopnosti se objeví
+v knize schopností v domově. Síla přidává základní poškození, Obratnost rychlost
+střelby, Magnetismus dosah blesku, Štěstí šanci na čtvrtou volbu a Výnos
+mince za poražené nepřátele.
+
+Mince a oblečení se ukládají po vlně a při ukončení obrany. Cvičiště je
+k dispozici po první odehrané obraně, Šatník po jedné vyhrané vlně a Runová
+dílna po třech. Po dokončení obrany se oznámí nejvýše jeden nový odemčený
+prvek. Nejlepší vlna a celkový počet poražených nepřátel jsou v domově, v
+profilu mají vlastní pole `siege`. Ranked nadále hodnotí běhy v metrech.
+
 ## Pro české hráče
 
 - Les vzniká ze skutečných nedávných transakcí. **I úplně první překážka může

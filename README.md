@@ -4,11 +4,11 @@
 
 **Pro hráče i LLM: [Jak funguje aktuální balance](docs/BALANCE.md).**
 [Ověřené serverové běhy, bezpečnostní opravy a dočasný admin test](docs/SECURITY_HARDENING.md).
-Mempool má přednost: i první transakce může vytvořit nepřekonatelnou sekvoji.
-
-Ve hře: dojdi k portálu, stiskni E, vyber schopnost a potvrď E.
-Každý běh začíná od 0 m. Oblasti jednoho lesa se mění při 500, 1 500, 3 000
-a 6 000 m; rozměry skutečných transakcí určuje jediná velikostní křivka.
+V táboře dojdi k bráně a otevři **Obléhání mempoolu**. Braň svatyni před
+nepřáteli z nedávných bitcoinových transakcí, trefuj načasované runy a po
+každé vlně si vyber schopnost do konce obrany. Mince a oblečení se ukládají
+do téhož postupu jako v táboře. U brány je dostupný i původní běh lesem.
+Ranked používá serverově ověřovanou běžeckou simulaci Journey-12.
 
 Jedinou verzí je **webová hra a instalovatelná PWA na wondersland.online**. Podle
 nového výslovného zadání nahrazuje původní web; ten zůstává v archivní větvi.
@@ -39,6 +39,7 @@ Větev: [game/roguelite-0.3](https://github.com/WondrejGrower/WondersLand/tree/g
 | Všechny nabídky | WASD nebo šipky, E potvrdit, Esc zpět; funguje i myš |
 | Zadávání jména | Písmena jsou text, Enter/Esc ukončí editaci; Tab také funguje |
 | Tábor | WASD/šipky nebo kliknutí pro pohyb, E u stanoviště |
+| Obrana | Automatická střelba, směr myší/tahem/šipkami. Klik, klepnutí na runu nebo mezerník při spojení kruhů. |
 | Běh | Mezerník/W/↑/klik pro skok, podržení pro výšku; F pro získaný jetpack |
 | Pauza a návrat | P/Esc pauza, B návrat do tábora |
 | Nastavení, nápověda, celá obrazovka | F10, ?, F11 |
@@ -63,6 +64,7 @@ npm ci
 npm run build
 npm run preview # http://127.0.0.1:4173
 npm test
+npm run test:siege
 npm run test:timing
 npm run test:pwa
 npm run test:analysis

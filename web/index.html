@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101b1b"><meta name="description" content="WondersLand [WL] — a living Bitcoin forest. Explore, jump over real transactions and build your camp."><title>WondersLand [WL]</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="WondersLand"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css"></head><body data-ready="false">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101b1b"><meta name="description" content="WondersLand [WL] — a living Bitcoin forest. Defend a forest shrine from creatures born of real Bitcoin transactions and build your camp."><title>WondersLand [WL]</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="WondersLand"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css"></head><body data-ready="false">
 <header>
   <div class="brand"><img src="/icons/icon-192.png" alt="" width="32" height="32"><strong>WondersLand <span>[WL]</span></strong></div>
   <span id="wallet"></span>
@@ -17,6 +17,24 @@
     </div>
   </div>
 </header>
-<button id="leave-fullscreen" hidden type="button">Exit fullscreen</button><main id="world"><div id="stage"><canvas id="scene" tabindex="0" width="640" height="360" aria-label="WondersLand forest"></canvas><div id="hud" aria-live="off"></div><div id="stations"></div><div id="touch-controls" hidden><button id="touch-pause" type="button">Pause</button><button id="touch-fly" type="button" hidden>Fly</button><button id="touch-jump" type="button">Jump</button></div><button id="camp-gate" hidden type="button">Walk to gate →</button><button id="interact" hidden></button></div><section id="sheet" hidden aria-label="Game menu"><div id="menu" role="dialog" aria-modal="true"></div></section></main>
+<button id="leave-fullscreen" hidden type="button">Exit fullscreen</button><main id="world"><div id="stage"><canvas id="scene" tabindex="0" width="640" height="360" aria-label="WondersLand forest"></canvas><div id="hud" aria-live="off"></div>
+<div id="siege-hud" hidden>
+  <div class="siege-hud-row">
+    <strong id="siege-wave"></strong>
+    <span id="siege-gold"></span>
+    <button id="siege-pause" type="button">Pause</button>
+  </div>
+  <div class="siege-vitals">
+    <progress id="siege-health" max="100" value="100" aria-label="Health"></progress>
+    <span id="siege-health-text"></span>
+  </div>
+  <div class="siege-hud-row">
+    <span id="siege-enemies"></span>
+    <span id="siege-combo"></span>
+  </div>
+</div>
+<div id="siege-feedback" hidden aria-live="polite"></div>
+<div id="siege-controls" hidden><div id="siege-latest"></div><div id="siege-input-hint"></div></div>
+<div id="stations"></div><div id="touch-controls" hidden><button id="touch-pause" type="button">Pause</button><button id="touch-fly" type="button" hidden>Fly</button><button id="touch-jump" type="button">Jump</button></div><button id="camp-gate" hidden type="button">Walk to gate →</button><button id="interact" hidden></button></div><section id="sheet" hidden aria-label="Game menu"><div id="menu" role="dialog" aria-modal="true"></div></section></main>
 <footer><span id="connection" role="status">Connecting…</span><span id="keys">WASD / arrows · E · Esc</span></footer><div id="error" role="alert" hidden></div><input id="import" type="file" accept="application/json,.json" hidden>
 <script type="module" src="./app.mjs"></script></body></html>

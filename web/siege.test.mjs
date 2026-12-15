@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { Game, Queue } from './core.mjs';
+import { Siege, transactionEnemy } from './siege.mjs';
+import { FixedSimulation, STEP } from './timing.mjs';
+
+const config = JSON.parse(readFileSync(new URL('../src/balance.json', import.meta.url)));
+const rules = config.siege;
+const tx = (n, value = '50000') => ({ txid: n.toString(16).padStart(64, '0'), value });
+const rows = Array.from({ length: 28 }, (_, i) => tx(i + 1));
+const tickUntil = (game, condition) => {
+ for (let i = 0; i < 7200 && !condition(); i++) game.tick(STEP);
+ assert.ok(condition(), 'expected siege state reached within one minute');
+};
+function character(save = () => {}) {
+ const game = new Game(config, undefined, save);
+ game.create('Test Bug', { class: 'gardener' });
+ return game;
+}
+
+test('one distinct real transaction per enemy, including the first large transaction', () => {
+ const game = character();
+ const first = tx(1, '100000000000');
+ game.receive([first, first]);
+ game.startSiege(7);
+ tickUntil(game, () => game.siege.totalSpawns === 1);
+ const enemy = game.siege.enemies[0];
+ assert.equal(enemy.txid, first.txid);
+ assert.equal(enemy.sats, first.value);
+ assert.equal(enemy.id, 'ancient');
+ assert.equal(enemy.maxHealth, 145);
+ assert.equal(transactionEnemy(tx(2, '420000000'), rules).id, 'golem');
+ assert.equal(transactionEnemy(tx(2, '420000000'), rules).variant, true);
+ tickUntil(game, () => game.siege.status === 'waiting');
+ const time = game.siege.time;
+ game.receive([first, { ...tx(2), value: 'bad' }]);
+ game.tick(.2);
+ assert.equal(game.siege.time, time);
+ game.receive([tx(2)]);
+ tickUntil(game, () => game.siege.totalSpawns === 2);
+ assert.deepEqual([...game.q.used], [first.txid, tx(2).txid]);
+});
+
+test('a siege pays once, preserves runner records and stages camp unlocks', () => {
+ let saved;
+ const game = character(p => { saved = structuredClone(p); });
+ game.receive(rows);
+ game.startSiege(12);
+ tickUntil(game, () => game.siege.status === 'upgrade');
+ const wave = game.siege;
+ assert.equal(wave.cleared, 1);
+ assert.equal(wave.kills, rules.firstWaveSize);
+ assert.equal(wave.offers.length, 3);
+ assert.equal(saved.coins, wave.gold);
+ assert.equal(saved.siege.runs, 0);
+ const skill = wave.offers[0].id;
+ assert.equal(wave.choose(skill), true);
+ assert.equal(wave.choose(skill), false);
+ game.saveSiege();
+ assert.deepEqual(saved.siege.skills, [skill]);
+ assert.equal(saved.coins, wave.gold);
+ game.settle();
+ game.settle();
+ game.camp();
+ assert.equal(saved.siege.runs, 1);
+ assert.equal(saved.runs, 0);
+ assert.equal(saved.bestDistance, 0);
+ assert.deepEqual(saved.announcements, ['training']);
+ assert.ok(config.workshop.every(({ id }) => saved.unlocked.includes(id)));
+ const restored = new Game(config, saved);
+ assert.equal(restored.p.coins, wave.gold);
+ assert.equal(restored.p.siege.bestWave, 1);
+ assert.doesNotThrow(() => new Game(config, { ...saved, siege: undefined }));
+ assert.throws(() => new Game(config, { ...saved, siege: { ...saved.siege, skills: ['unknown'] } }), /Invalid progress/);
+ game.dismiss();
+ game.startSiege(13);
+ tickUntil(game, () => game.siege.totalSpawns === 1);
+ game.camp();
+ assert.deepEqual(saved.announcements, ['wardrobe']);
+});
+
+test('a live enemy can defeat the shrine and remains traceable on the result', () => {
+ const game = character();
+ const row = tx(1, '100000000000');
+ game.receive([row]);
+ game.startSiege(7);
+ tickUntil(game, () => game.siege.totalSpawns === 1);
+ const enemy = game.siege.enemies[0];
+ game.siege.aim(-enemy.x, -enemy.y);
+ tickUntil(game, () => game.siege.status === 'over');
+ assert.equal(game.siege.health, 0);
+ assert.equal(game.siege.lastAttacker.txid, row.txid);
+ assert.equal(game.siege.lastAttacker.sats, row.value);
+ game.camp();
+ assert.equal(game.p.siege.runs, 1);
+ assert.equal(game.p.coins, 0);
+ assert.deepEqual(game.p.announcements, ['training']);
+});
+
+test('aim prioritizes the selected lane and rune timing freezes on pause', () => {
+ const q = new Queue();
+ q.receive(rows);
+ const siege = new Siege(rules, q, 7, {});
+ siege.spawn(tx(101, '100000000'));
+ siege.spawn(tx(102, '100000000'));
+ Object.assign(siege.enemies[0], { x: 70, y: 0 });
+ Object.assign(siege.enemies[1], { x: -110, y: 0 });
+ siege.aim(-1, 0);
+ assert.ok(siege.shoot());
+ assert.equal(siege.enemies[0].health, 65);
+ assert.equal(siege.enemies[1].health, 65-rules.damage);
+ siege.beatTimer = 0;
+ siege.markBeat(STEP);
+ assert.ok(siege.beat);
+ const until = siege.beat.until;
+ siege.pause();
+ siege.step(.2);
+ assert.equal(siege.beat.until, until);
+ assert.equal(siege.hitBeat(), false);
+ siege.pause();
+ assert.equal(siege.hitBeat({ x: 0, y: 0 }), false);
+ assert.equal(siege.hitBeat(), true);
+ assert.equal(siege.beatFeedback, 'early');
+ assert.equal(siege.combo, 0);
+ siege.beatTimer = 0;
+ siege.markBeat(STEP);
+ siege.beat.until = 0;
+ siege.health = 90;
+ const { x, y } = siege.beat;
+ assert.equal(siege.hitBeat({ x, y }), true);
+ assert.equal(siege.beatFeedback, 'perfect');
+ assert.equal(siege.timedHits, 1);
+ assert.equal(siege.health, 95);
+ siege.beatTimer = 0;
+ siege.markBeat(STEP);
+ siege.beat.until = -rules.beatWindow;
+ siege.markBeat(STEP);
+ assert.equal(siege.beatFeedback, 'miss');
+ assert.equal(siege.combo, 0);
+});
+
+test('at rank II the forked lightning and hoarfrost combo spreads chill', () => {
+ const q = new Queue();
+ const siege = new Siege(rules, q, 10, {});
+ siege.ranks = { fork: 2, frost: 1 };
+ siege.spawn(tx(21, '100000000'));
+ siege.spawn(tx(22, '100000000'));
+ Object.assign(siege.enemies[0], { x: 90, y: 0 });
+ Object.assign(siege.enemies[1], { x: 90, y: 20 });
+ siege.shoot();
+ assert.equal(siege.enemies[0].frost, 2);
+ assert.equal(siege.enemies[1].frost, 0);
+ siege.ranks.frost++;
+ siege.shoot();
+ assert.equal(siege.enemies[1].frost, 2);
+});
+
+test('siege simulation has identical results at 60 and 144 render steps', () => {
+ function simulate(fps) {
+  const game = character();
+  game.receive(rows);
+  game.startSiege(2);
+  const clock = new FixedSimulation();
+  for (let frame = 0; frame < fps * 5; frame++) clock.advance(game, 1 / fps);
+  return { time: game.siege.time, health: game.siege.health, kills: game.siege.kills,
+   enemies: game.siege.enemies.map(enemy => [enemy.x, enemy.y, enemy.health]), used: [...game.q.used] };
+ }
+ assert.deepEqual(simulate(60), simulate(144));
+});

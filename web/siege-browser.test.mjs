@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { fresh } from './core.mjs';
+import { server } from './serve.mjs';
+
+const host = server();
+await new Promise(resolve => host.listen(0, '127.0.0.1', resolve));
+const origin = 'http://127.0.0.1:' + host.address().port;
+const browser = await chromium.launch({
+ executablePath: process.env.WL_CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : chromium.executablePath()),
+ headless: true, args: ['--no-sandbox']
+});
+const rows = Array.from({ length: 20 }, (_, i) => ({ txid: (i + 1).toString(16).padStart(64, '0'), value: '10000000' }));
+const profile = { ...fresh(), character: { name: 'Test Bug', class: 'gardener', hair: '#5e3936', skin: '#dfaf87' } };
+const app = readFileSync(new URL('./app.mjs', import.meta.url), 'utf8');
+
+try {
+ for (const mobile of [false, true]) {
+  const page = await browser.newPage({
+   viewport: mobile ? { width: 320, height: 710 } : { width: 1366, height: 768 },
+   isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(p => localStorage.setItem('wl-v2:wl-progress', JSON.stringify(p)), profile);
+  await page.route('**/api/mempool', route => route.fulfill({ json: rows }));
+  await page.route('**/app.mjs', route => route.fulfill({
+   contentType: 'text/javascript', body: app + '\nwindow.siegeFixture={get game(){return game;}};'
+  }));
+  const button = action => page.locator('#menu [data-action="'+action+'"]').first();
+  await page.goto(origin + (mobile ? '/?lang=cs' : '/'));
+  await page.waitForFunction(() => document.body.dataset.ready === 'true');
+  await page.locator('#camp-gate').click();
+  await page.waitForFunction(() => siegeFixture.game.nearby() === 'portal');
+  await page.locator('#interact').click();
+  await button('siege-start').click();
+  await page.waitForFunction(() => siegeFixture.game.siege?.totalSpawns > 0);
+  await page.waitForFunction(() => document.querySelector('#sheet').hidden);
+  assert.equal(await page.locator('#touch-controls').isVisible(), false);
+  assert.equal(await page.locator('#siege-hud').isVisible(), true);
+  assert.match(await page.locator('#siege-wave').textContent(), mobile ? /^Vlna 1$/ : /^Wave 1$/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), mobile ? 320 : 1366);
+  if (!mobile) {
+   await page.keyboard.down('ArrowLeft');
+   assert.equal(await page.evaluate(() => siegeFixture.game.siege.aimAngle), Math.PI);
+   await page.keyboard.up('ArrowLeft');
+   assert.equal(await page.evaluate(() => siegeFixture.game.siege.aimAngle), null);
+  }
+  await page.locator('#siege-pause').click();
+  const pausedTime = await page.evaluate(() => siegeFixture.game.siege.time);
+  await page.waitForTimeout(140);
+  assert.equal(await page.evaluate(() => siegeFixture.game.siege.time), pausedTime);
+  await button('pause').click();
+  await page.waitForFunction(() => siegeFixture.game.siege.beat?.until <= .13 && siegeFixture.game.siege.beat.until > -.03);
+  if (mobile) {
+   const point = await page.evaluate(async () => {
+    const { siegeViewport } = await import('/siege-art.mjs');
+    const { x, y } = siegeFixture.game.siege.beat;
+    const box = document.querySelector('#scene').getBoundingClientRect();
+    const view = siegeViewport(box.width, box.height);
+    return { x: box.x + view.x + x * view.scale, y: box.y + view.y + y * view.scale };
+   });
+   await page.touchscreen.tap(point.x, point.y);
+  } else {
+   await page.keyboard.press('Space');
+  }
+  await page.waitForFunction(() => siegeFixture.game.siege.timedHits === 1);
+  await page.waitForSelector('[data-action=siege-upgrade]');
+  assert.equal(await page.locator('[data-action=siege-upgrade]').count(), 3);
+  const selectedSkill = await button('siege-upgrade').getAttribute('data-arg');
+  await button('siege-upgrade').click();
+  await page.waitForFunction(() => siegeFixture.game.siege.wave === 2);
+  await page.keyboard.press('Escape');
+  await button('camp').click();
+  await page.waitForSelector('[data-action=dismiss]');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('wl-v2:wl-progress')));
+  assert.equal(saved.siege.bestWave, 1);
+  assert.equal(saved.siege.runs, 1);
+  assert.deepEqual(saved.siege.skills, [selectedSkill]);
+  assert.ok(saved.coins > 0);
+  assert.equal(saved.runs, 0);
+  assert.equal(await page.locator('#error').isVisible(), false);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log((mobile ? 'Czech mobile tap' : 'Desktop keyboard') + ': defence, timed rune, pause, upgrades and rewards passed.');
+ }
+} finally {
+ await browser.close();
+ await new Promise(resolve => host.close(resolve));
+}

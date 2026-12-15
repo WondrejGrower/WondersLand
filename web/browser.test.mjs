@@ -14,7 +14,7 @@ try{
  // Mouse walks through the same inverse camera transform, at every tested size.
  for(const size of [{width:1280,height:720},{width:1366,height:768},{width:1920,height:1080},{width:640,height:520}]){await page.setViewportSize(size);const box=await page.locator('#scene').boundingBox();await clickStation(page,'portal');await page.waitForTimeout(300);}
  await page.setViewportSize({width:1366,height:768});await page.waitForTimeout(2400);await page.waitForSelector('#interact:not([hidden])');
- await page.keyboard.down('e');await page.waitForSelector('[data-action=skill]');await page.keyboard.press('e');assert.equal(await page.locator('[data-action=skill]').count(),3);await page.keyboard.up('e');
+ await page.keyboard.down('e');await page.waitForSelector('[data-action=siege-start]');await page.keyboard.press('e');assert.equal(await page.locator('[data-action=siege-start]').count(),1);await page.keyboard.up('e');await button('Forest run').click();
  await key('s');await key('ArrowUp');await key('e');await page.waitForFunction(()=>document.querySelector('#sheet').hidden);
  await page.waitForSelector('[data-action=transaction]',{timeout:12000});assert.equal(await page.locator('code').textContent(),sample.txid);
  await key('e');await page.waitForSelector('[data-action=skill]');assert.match(await page.locator('#hud').textContent(),/^0 m/);await key('Escape');

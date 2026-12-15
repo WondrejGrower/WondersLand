@@ -28,7 +28,7 @@ try {
 
  const box=await page.locator('#scene').boundingBox();
  await clickStation(page,'portal');await page.waitForTimeout(2600);
- await page.keyboard.press('e');await page.waitForSelector('[data-action=skill]');await page.keyboard.press('e');
+ await page.keyboard.press('e');await page.getByRole('button',{name:'Forest run',exact:true}).click();await page.waitForSelector('[data-action=skill]');await page.keyboard.press('e');
  await page.waitForFunction(()=>document.querySelector('#sheet').hidden);
  await page.keyboard.down('Space');
  await page.waitForSelector('[data-action=transaction]',{timeout:12000});

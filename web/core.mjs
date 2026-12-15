@@ -1,6 +1,7 @@
 import {validateProgress} from './progress-validation.mjs';
 import {descriptor} from './plant-visual.mjs';
 import {campStations} from './camp-layout.mjs';
+import {Siege} from './siege.mjs';
 // Browser simulation and save adapter. One runtime for browser, installed PWA and verified server simulation.
 export const fresh = () => ({schemaVersion:5,progressionMode:'staged',discoveries:[],character:{},inventory:[],equipment:{},coins:0,seeds:0,workshop:{},completed:[],research:[],milestones:[],owned:[],hands:false,boots:false,paidRuns:[],records:{},runs:0,lastClock:0,excluded:'',unlocked:[],announcements:[],bestDistance:0,totalDistance:0,recipes:[]});
 export function outfit(config,selected={}){
@@ -107,7 +108,9 @@ export class Game {
  }
  equipClothing(id){if(this.phase!=='camp')return false;return this.transaction(()=>{const item=this.find('clothing',id);if(!item.id||!this.p.inventory.includes(id))return false;this.p.equipment[item.slot]=this.p.equipment[item.slot]===id?null:id;return true;});}
  unlocks(){
-  const next=this.c.progression.find(rule=>!this.has(rule.id)&&eligible(this.p,rule));
+  const siege=this.p.siege;
+  const next=this.c.progression.find(rule=>!this.has(rule.id)&&(eligible(this.p,rule)||
+   (siege?.runs>0&&siege.bestWave>=this.c.siege.unlockWaves[rule.id])));
   if(next){
    this.p.unlocked.push(next.id);
    if(next.id==='training')unlockTrainingAttributes(this.p,this.c);
@@ -166,7 +169,7 @@ export class Game {
  rescue(){if(this.rescuesGranted<this.c.physics.rescueCap){this.rescues++;this.rescuesGranted++;}}
  receive(rows){this.q.receive(rows);if(this.phase==='connecting'&&this.q.cache.length)this.start(false);else if(this.phase==='waiting'&&this.q.pending.length&&this.q.used.size<10000){this.phase='countdown';this.countdown=3;}}
  startPractice(model='all'){if(model!=='all'&&!this.find('trainingModels',model).id)return false;this.start(true);this.practiceModel=model;this.choices=[];this.phase='running';this.started=true;return true;}
- start(demo=false,seed=Math.floor(Math.random()*2**32)){this.settle();this.moves.clear();this.target=null;this.station='';if(!demo&&!this.q.cache.length){this.phase='connecting';return;}this.demo=demo;this.practiceModel=null;this.runId=globalThis.crypto?.randomUUID?.()||'run-'+Date.now()+'-'+Math.random();this.paid=false;this.started=false;this.seed=seed;this.q.begin(seed);this.skills={};this.obstacles=[];this.coins=[];this.hit={};this.flying={};this.trace=[];this.y=this.velocity=this.distance=this.time=this.earned=this.spawn=this.buffer=this.invulnerable=this.checkpoint=0;this.landing=0;this.index=this.collected=this.rescues=this.rescuesGranted=this.pickups=0;this.nextUpgrade=this.c.run.upgradeEvery;this.nextChoice=this.c.run.choiceEveryMetres;this.nextDrop=this.c.loot.firstDistance;this.lootSeed=(seed^0x9e3779b9)>>>0;this.runDrops=[];this.runDiscoveries=[];this.fuel=this.c.physics.fuel;this.glide=0;this.airUsed=this.emergency=this.held=this.jet=false;for(const set of this.c.sets)if(set.requires.every(id=>this.p[id]))for(let i=0;i<set.rescues;i++)this.rescue();this.doubleCooldown=0;this.choices=this.c.startingSkills.filter(id=>this.available().some(s=>s.id===id)).map(id=>({...this.find('skills',id),rarity:'common',gain:1,nextRank:1}));this.phase='select';}
+ start(demo=false,seed=Math.floor(Math.random()*2**32)){this.settle();this.siege=null;this.moves.clear();this.target=null;this.station='';if(!demo&&!this.q.cache.length){this.phase='connecting';return;}this.demo=demo;this.practiceModel=null;this.runId=globalThis.crypto?.randomUUID?.()||'run-'+Date.now()+'-'+Math.random();this.paid=false;this.started=false;this.seed=seed;this.q.begin(seed);this.skills={};this.obstacles=[];this.coins=[];this.hit={};this.flying={};this.trace=[];this.y=this.velocity=this.distance=this.time=this.earned=this.spawn=this.buffer=this.invulnerable=this.checkpoint=0;this.landing=0;this.index=this.collected=this.rescues=this.rescuesGranted=this.pickups=0;this.nextUpgrade=this.c.run.upgradeEvery;this.nextChoice=this.c.run.choiceEveryMetres;this.nextDrop=this.c.loot.firstDistance;this.lootSeed=(seed^0x9e3779b9)>>>0;this.runDrops=[];this.runDiscoveries=[];this.fuel=this.c.physics.fuel;this.glide=0;this.airUsed=this.emergency=this.held=this.jet=false;for(const set of this.c.sets)if(set.requires.every(id=>this.p[id]))for(let i=0;i<set.rescues;i++)this.rescue();this.doubleCooldown=0;this.choices=this.c.startingSkills.filter(id=>this.available().some(s=>s.id===id)).map(id=>({...this.find('skills',id),rarity:'common',gain:1,nextRank:1}));this.phase='select';}
  choose(i){if(this.phase!=='select'||!this.choices[i])return;this.apply(this.choices[i]);this.started=true;this.phase='running';this.saveCheckpoint();}
  chooseUpgrade(index){
   if(this.phase!=='upgrade'||!this.choices[index])return;
@@ -177,21 +180,75 @@ export class Game {
   if(this.demo||this.replay||this.runDrops.length||this.distance<this.nextDrop)return;
   const loot=this.c.loot;
   this.nextDrop+=loot.interval;
+  const item=this.rollClothing();
+  if(!item)return;
+  this.runDrops.push(item.id);
+  this.saveCheckpoint();
+ }
+ rollClothing(){
+  const loot=this.c.loot;
   const full=Object.keys(this.c.starterEquipment).every(slot=>this.c.clothing.some(item=>item.slot===slot&&this.p.inventory.includes(item.id)));
-  if(this.lootRoll()>=(full?loot.fullChance:loot.earlyChance))return;
+  if(this.lootRoll()>=(full?loot.fullChance:loot.earlyChance))return null;
   const rarity=this.lootRoll(),available=this.c.clothing.filter(item=>!this.p.inventory.includes(item.id));
   const pool=available.filter(item=>rarity<loot.legendaryChance?loot.legendary.includes(item.id):rarity<loot.legendaryChance+loot.rareChance?loot.rare.includes(item.id):!loot.rare.includes(item.id)&&!loot.legendary.includes(item.id));
-  if(!pool.length)return;
-  this.runDrops.push(pool[Math.floor(this.lootRoll()*pool.length)].id);
-  this.saveCheckpoint();
+  return pool.length?pool[Math.floor(this.lootRoll()*pool.length)]:null;
+ }
+ startSiege(seed=Math.floor(Math.random()*2**32)){
+  if(this.replay||!['camp','siege'].includes(this.phase))return false;
+  this.settle();
+  this.moves.clear();
+  this.target=null;
+  this.station='';
+  this.demo=false;
+  this.started=false;
+  this.lootSeed=(seed^0x9e3779b9)>>>0;
+  this.runId=globalThis.crypto?.randomUUID?.()||'siege-'+Date.now()+'-'+seed;
+  this.siege=new Siege(this.c.siege,this.q,seed,{...this.p.workshop});
+  this.phase='siege';
+  return true;
+ }
+ stepSiege(dt){
+  const siege=this.siege;
+  const previousStatus=siege.status;
+  siege.step(dt);
+  if(!siege.drops.length&&siege.kills>=siege.nextLoot){
+   siege.nextLoot+=this.c.siege.lootInterval;
+   const item=this.rollClothing();
+   if(item)siege.drops.push(item.id);
+  }
+  if(siege.status===previousStatus)return;
+  if(siege.status==='over'||siege.status==='completed')this.saveSiege(true);
+  else if(siege.status==='upgrade')this.saveSiege();
+ }
+ saveSiege(finish=false){
+  const siege=this.siege;
+  if(!siege.totalSpawns||siege.paid||this.p.adminTest)return;
+  const old=this.p.siege??{runs:0,bestWave:0,kills:0,skills:[]};
+  const skills=[...new Set([...old.skills,...Object.keys(siege.ranks)])];
+  if(!finish&&siege.cleared===siege.savedWave&&skills.length===old.skills.length)return;
+  this.transaction(()=>{
+   this.p.coins+=siege.gold-siege.savedGold;
+   this.p.inventory=[...new Set([...this.p.inventory,...siege.drops])];
+   this.p.siege={
+    runs:old.runs+Number(finish),bestWave:Math.max(old.bestWave,siege.cleared),
+    kills:old.kills+siege.kills-siege.savedKills,skills
+   };
+   if(finish)this.unlocks();
+   return true;
+  });
+  siege.savedGold=siege.gold;
+  siege.savedKills=siege.kills;
+  siege.savedWave=siege.cleared;
+  siege.paid=finish;
  }
  jump(){if(this.phase!=='running')return;this.held=true;this.trace.push({event:'jump',time:this.time});const f=this.c.physics;if(this.y<=.01){this.velocity=this.stats().jumpVelocity;this.airUsed=false;this.glide=this.effect('glider');}else if(!this.airUsed&&((this.skills.double&&this.doubleCooldown<=0)||(this.p.character.class==='explorer'&&!this.emergency))){const ready=this.skills.double&&this.doubleCooldown<=0,cap=this.stats().airCap;if(this.y>=cap)return;this.velocity=Math.sqrt(2*f.heldGravity*(cap-this.y))*(ready?this.effect('double'):.65);this.airUsed=true;if(ready)this.doubleCooldown=this.find('skills','double').cooldown;else this.emergency=true;}else this.buffer=this.stats().buffer;}
  release(){this.held=false;if(this.phase==='running'&&this.velocity>this.stats().tapVelocity)this.velocity=this.stats().tapVelocity;}
- pause(){if(this.phase==='paused'){this.phase=this.resume;if(this.phase==='waiting'&&this.q.pending.length){this.phase='countdown';this.countdown=3;}}else if(['running','waiting','countdown'].includes(this.phase)){this.resume=this.phase;this.phase='paused';this.held=this.jet=false;}}
+ pause(){if(this.phase==='siege'){this.siege.pause();return;}if(this.phase==='paused'){this.phase=this.resume;if(this.phase==='waiting'&&this.q.pending.length){this.phase='countdown';this.countdown=3;}}else if(['running','waiting','countdown'].includes(this.phase)){this.resume=this.phase;this.phase='paused';this.held=this.jet=false;}}
  region(){return this.c.regions.filter(r=>this.distance>=r.meters).at(-1)||this.c.regions[0];}
  spawnPlant(){const samples=this.c.trainingModels;const sample=this.practiceModel&&this.practiceModel!=='all'?this.find('trainingModels',this.practiceModel):samples[this.index%samples.length];const row=this.demo?{txid:'',value:sample.sats}:this.q.take();if(!row)return;const p={...plant(row.value,this.c),x:680,instance:this.index++,txid:row.txid,resolved:false,status:this.demo?'demo':'observed'};p.visual=descriptor(p.type,p.sats,p.h,p.txid,this.demo?sample.id:'');this.obstacles.push(p);this.trace.push({event:'transaction',time:this.time,plant:{...p}});for(let i=0;i<2;i++)this.coins.push({x:720+i*20,y:28+(this.index%3)*12,taken:false});this.spawn=this.c.physics.spacing[(this.index-1)%this.c.physics.spacing.length];}
  tick(dt){if(!Number.isFinite(dt)||dt<=0)return;dt=Math.min(dt,.25);const parts=Math.ceil(dt*120);for(let i=0;i<parts;i++)this.step(dt/parts);if(this.trace?.length>20000)this.trace=this.trace.slice(-20000);}
  step(dt){if(this.phase==='camp'){this.animation+=dt;if(this.station||this.p.announcements.length)return;let dx=Number(this.moves.has('right'))-Number(this.moves.has('left')),dy=Number(this.moves.has('down'))-Number(this.moves.has('up'));if(this.target){dx=this.target.x-this.campX;dy=this.target.y-this.campY;if(Math.hypot(dx,dy)<2){this.target=null;dx=dy=0;}}const len=Math.hypot(dx,dy);if(len){this.campX=Math.max(35,Math.min(605,this.campX+dx/len*Math.min(92*dt,len)));this.campY=Math.max(158,Math.min(315,this.campY+dy/len*Math.min(92*dt,len)));}return;}
+ if(this.phase==='siege'){this.stepSiege(dt);return;}
  if(this.phase==='countdown'){this.countdown-=dt;if(this.countdown<=0)this.phase='running';return;}if(this.phase!=='running')return;
  if(!this.demo&&this.spawn<=0&&(!this.q.pending.length||this.q.used.size>=10000)&&!this.obstacles.length){this.phase='waiting';this.held=this.jet=false;return;}
  const f=this.c.physics,s=this.stats();dt*=s.timeScale;this.doubleCooldown=Math.max(0,(this.doubleCooldown||0)-dt);this.landing=Math.max(0,(this.landing||0)-dt);this.time+=dt;this.animation+=dt;this.invulnerable=Math.max(0,this.invulnerable-dt);this.buffer=Math.max(0,this.buffer-dt);const speed=f.speed*Math.min(f.maxSpeedFactor,1+this.time/1200);this.distance+=speed*dt/10;this.spawn-=dt;if(this.spawn<=0)this.spawnPlant();if(this.y<=.01&&this.buffer>0){this.buffer=0;const held=this.held;this.jump();this.held=held;}
@@ -214,9 +271,9 @@ export class Game {
   }
  }
  this.obstacles=this.obstacles.filter(p=>p.x>=-110);this.coins=this.coins.filter(c=>c.x>=-40);if(this.time-this.checkpoint>=this.c.run.checkpointEvery){this.saveCheckpoint();this.checkpoint=this.time;}}
- saveCheckpoint(){if(this.demo||this.paid||!this.started||!this.runId)return;this.p.activeRun={id:this.runId,tier:1,seconds:this.time,coins:Math.floor(this.earned),score:Math.floor(this.distance),class:this.p.character.class,drops:this.runDrops,discoveries:this.runDiscoveries,mode:this.replay?'replay:web':'live'};this.persist();}
- settle(){if(!this.runId||this.paid)return;this.paid=true;if(!this.started||this.demo)return;if(this.p.paidRuns.includes(this.runId))return;const saved=this.transaction(()=>{this.p.paidRuns=[...this.p.paidRuns,this.runId].slice(-128);const score=Math.floor(this.distance),key=this.c.balanceVersion+':'+(this.replay?'replay:web':'live')+':T1:'+this.p.character.class;this.p.records[key]=Math.max(this.p.records[key]||0,score);if(!this.replay){this.p.coins+=Math.floor(this.earned);this.p.runs++;this.p.inventory=[...new Set([...this.p.inventory,...(this.runDrops||[])])];this.p.discoveries=[...new Set([...this.p.discoveries,...(this.runDiscoveries||[])])];this.p.bestDistance=Math.max(this.p.bestDistance,score);this.p.totalDistance+=score;for(const m of this.c.milestones){const id='distance:'+m.meters;if(score>=m.meters&&!this.p.milestones.includes(id)){this.p.milestones.push(id);this.p.coins+=m.coins;this.p.seeds+=m.seeds;}}this.unlocks();}this.p.activeRun={};return true;});if(saved&&!this.replay){try{this.onLiveRunFinished?.({runId:this.runId,name:this.p.character.name,role:this.p.character.class,rules:this.c.balanceVersion,score:Math.floor(this.distance),seconds:this.time,mode:'live'});}catch{}}}
- camp(){this.settle();this.phase='camp';this.station='';this.moves.clear();this.target=null;}
+ saveCheckpoint(){if(this.phase==='siege'||this.demo||this.paid||!this.started||!this.runId)return;this.p.activeRun={id:this.runId,tier:1,seconds:this.time,coins:Math.floor(this.earned),score:Math.floor(this.distance),class:this.p.character.class,drops:this.runDrops,discoveries:this.runDiscoveries,mode:this.replay?'replay:web':'live'};this.persist();}
+ settle(){if(this.phase==='siege'){this.saveSiege(true);return;}if(!this.runId||this.paid)return;this.paid=true;if(!this.started||this.demo)return;if(this.p.paidRuns.includes(this.runId))return;const saved=this.transaction(()=>{this.p.paidRuns=[...this.p.paidRuns,this.runId].slice(-128);const score=Math.floor(this.distance),key=this.c.balanceVersion+':'+(this.replay?'replay:web':'live')+':T1:'+this.p.character.class;this.p.records[key]=Math.max(this.p.records[key]||0,score);if(!this.replay){this.p.coins+=Math.floor(this.earned);this.p.runs++;this.p.inventory=[...new Set([...this.p.inventory,...(this.runDrops||[])])];this.p.discoveries=[...new Set([...this.p.discoveries,...(this.runDiscoveries||[])])];this.p.bestDistance=Math.max(this.p.bestDistance,score);this.p.totalDistance+=score;for(const m of this.c.milestones){const id='distance:'+m.meters;if(score>=m.meters&&!this.p.milestones.includes(id)){this.p.milestones.push(id);this.p.coins+=m.coins;this.p.seeds+=m.seeds;}}this.unlocks();}this.p.activeRun={};return true;});if(saved&&!this.replay){try{this.onLiveRunFinished?.({runId:this.runId,name:this.p.character.name,role:this.p.character.class,rules:this.c.balanceVersion,score:Math.floor(this.distance),seconds:this.time,mode:'live'});}catch{}}}
+ camp(){this.settle();if(this.siege){this.siege=null;this.runId=null;this.paid=true;this.started=false;}this.phase='camp';this.station='';this.moves.clear();this.target=null;}
  dismiss(){this.p.announcements.shift();this.persist();}
  campStations(){
   return campStations.filter(station=>!station.unlock||(station.id==='mine'?this.canMine():this.has(station.unlock)));
@@ -236,7 +293,7 @@ export class Game {
  interact(){
   if(this.phase!=='camp'||this.station||this.p.announcements.length)return;
   this.moves.clear();this.target=null;const id=this.nearby();
-  if(id==='portal')this.start(false);else this.station=id;
+  if(id==='portal'&&this.replay)this.start(false);else this.station=id;
  }
  state(){return {doubleCooldown:this.doubleCooldown||0,phase:this.phase,distance:this.distance,animation:this.animation,y:this.y,velocity:this.velocity,landing:this.landing||0,invulnerable:this.invulnerable,profile:this.p,region:this.region(),regionIndex:this.c.regions.indexOf(this.region()),obstacles:this.obstacles,coins:this.coins,hit:this.hit,flying:this.flying,campX:this.campX,campY:this.campY,facingLeft:this.moves.has('left')||!!(this.target&&this.target.x<this.campX),moving:this.moves.size>0||!!this.target};}
 }

@@ -1,5 +1,36 @@
 {
   "balanceVersion": "wl-0.3-journey-12",
+  "siege": {
+    "version": "wl-siege-1",
+    "health": 100,
+    "damage": 15,
+    "attackInterval": 0.55,
+    "beatInterval": 4.2,
+    "beatLead": 1.05,
+    "beatWindow": 0.18,
+    "perfectWindow": 0.075,
+    "recovery": 12,
+    "firstWaveSize": 6,
+    "waveGrowth": 2,
+    "maxWaveSize": 18,
+    "firstLootKill": 5,
+    "lootInterval": 12,
+    "unlockWaves": { "training": 0, "wardrobe": 1, "forge": 3 },
+    "enemies": [
+      { "id": "mite", "minSats": "0", "name": "Bramble mite", "health": 17, "speed": 36, "damage": 5, "gold": 2, "radius": 7 },
+      { "id": "thorn", "minSats": "1000000", "name": "Thorn stalker", "health": 30, "speed": 34, "damage": 8, "gold": 3, "radius": 10 },
+      { "id": "golem", "minSats": "100000000", "name": "Root golem", "health": 65, "speed": 25, "damage": 13, "gold": 6, "radius": 13 },
+      { "id": "ancient", "minSats": "100000000000", "name": "Sequoia guardian", "health": 145, "speed": 19, "damage": 22, "gold": 15, "radius": 18 }
+    ],
+    "skills": [
+      { "id": "ember", "name": "Ember bolt", "description": "Bolt damage +%1%.", "effects": [35, 70, 105] },
+      { "id": "quickdraw", "name": "Runic rhythm", "description": "Attack speed +%1%.", "effects": [20, 40, 60] },
+      { "id": "frost", "name": "Hoarfrost", "description": "Direct hits slow enemies by %1% for 2 seconds.", "effects": [20, 30, 40] },
+      { "id": "fork", "name": "Forked lightning", "description": "Bolts arc to up to %1 nearby enemies for half damage.", "effects": [1, 2, 3] },
+      { "id": "bark", "name": "Bark ward", "description": "Maximum health +%1. Heal 12 when you choose this.", "effects": [12, 24, 36] },
+      { "id": "bounty", "name": "Amber bounty", "description": "Gold from defeated enemies +%1%.", "effects": [20, 40, 60] }
+    ]
+  },
   "loot": {
     "firstDistance": 30,
     "interval": 150,
