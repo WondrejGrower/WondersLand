@@ -1,7 +1,7 @@
 {
   "balanceVersion": "wl-0.3-journey-12",
   "siege": {
-    "version": "wl-siege-2",
+    "version": "wl-siege-3",
     "health": 100,
     "damage": 18,
     "blastRadius": 31,

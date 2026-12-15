@@ -8,7 +8,7 @@ This document describes the implementation, not a promise of calibrated playtime
 Security update: verified server progression and historical community records
 are now separate; see the monthly-record section below.
 
-## Obléhání mempoolu · `wl-siege-2`
+## Obléhání mempoolu · `wl-siege-3`
 
 Tlačítko **Bránit svatyni** v táboře zahájí osobní obranu. Každý nepřítel pochází
 z jedné skutečné nedávné transakce a přebírá její TXID a přesnou částku
@@ -24,7 +24,10 @@ počká na doplnění zásoby. Velikost obra se nikdy neposuzuje podle síly hr�
 | 100 000 000 000 | Strážce sekvojí | 145 | 15 |
 
 První vlna má šest nepřátel. Každá další přidává dva do limitu 18 a
-zvyšuje odolnost nepřátel. Ručně vystřelená střela dopadne do zaměřeného kruhu,
+zvyšuje odolnost nepřátel. Obrana vyplní dostupnou plochu prohlížeče.
+Nepřátelé přicházejí od viditelných okrajů. Jejich rychlost od vstupu
+ke svatyni se přizpůsobí délce cesty, aby otočení displeje nezkrátilo dobu
+na reakci. Ručně vystřelená střela dopadne do zaměřeného kruhu,
 zasáhne nepřátele v dosahu 31 světových pixelů a má základní poškození 18.
 Na mobilu hráč tahem zamíří a puštěním vystřelí. Na PC může vystřelit myší nebo
 zamířit šipkami a stisknout Enter. Při spojení kruhů hráč klepne na runu druhým

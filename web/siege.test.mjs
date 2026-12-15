@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Game, Queue } from './core.mjs';
-import { Siege, transactionEnemy } from './siege.mjs';
+import { Siege, siegeField, transactionEnemy } from './siege.mjs';
+import { siegeViewport } from './siege-art.mjs';
 import { FixedSimulation, STEP } from './timing.mjs';
 
 const config = JSON.parse(readFileSync(new URL('../src/balance.json', import.meta.url)));
@@ -105,6 +106,43 @@ test('a live enemy can defeat the shrine and remains traceable on the result', (
  assert.equal(game.p.siege.runs, 1);
  assert.equal(game.p.coins, 0);
  assert.deepEqual(game.p.announcements, ['training']);
+});
+
+test('the arena uses the viewport edges and rotation preserves approach time', () => {
+ const q = new Queue();
+ q.receive(rows);
+ const siege = new Siege(rules, q, 7, {});
+ siege.resizeArena(280, 620);
+ siege.spawn(tx(101, '100000000'));
+ const enemy = siege.enemies[0];
+ const eta = () => (Math.hypot(enemy.x, enemy.y) - siegeField.centerRadius - enemy.radius) / enemy.speed;
+ const before = eta();
+ assert.ok(Math.abs(enemy.x) >= 119 || Math.abs(enemy.y) >= 289);
+ siege.aim(enemy.x, enemy.y);
+ assert.ok(siege.fire());
+ siege.resizeArena(620, 280);
+ assert.ok(Math.abs(enemy.x) <= 291 && Math.abs(enemy.y) <= 121);
+ assert.ok(Math.abs(eta() - before) < 1e-10);
+ assert.equal(siege.shots.length, 1, 'a pending cast survives rotation');
+ assert.equal(enemy.previousX, enemy.x);
+ assert.equal(enemy.previousY, enemy.y);
+ const radius = siegeField.centerRadius + enemy.radius;
+ const distance = Math.hypot(enemy.x, enemy.y);
+ enemy.x *= radius / distance;
+ enemy.y *= radius / distance;
+ siege.resizeArena(280, 620);
+ assert.ok(Math.abs(Math.hypot(enemy.x, enemy.y) - radius) < 1e-10,'rotation does not move an attacking enemy away');
+});
+
+test('the full-width arena leaves room for the system insets and combat HUD', () => {
+ const view = siegeViewport(844,390,{left:44,right:30,top:8,bottom:21});
+ const halfWidth = view.fieldWidth * view.scale / 2;
+ const halfHeight = view.fieldHeight * view.scale / 2;
+ assert.equal(view.x - halfWidth,52);
+ assert.equal(view.x + halfWidth,806);
+ assert.equal(view.y - halfHeight,68);
+ assert.equal(view.y + halfHeight,334);
+ assert.ok(view.scale>1,'mobile landscape targets are drawn larger than their logical sprite size');
 });
 
 test('aiming alone does no damage and a manual shot lands once in the chosen circle', () => {

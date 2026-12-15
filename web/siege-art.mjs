@@ -1,5 +1,4 @@
 import { miniature } from './pixels.mjs';
-import { siegeField } from './siege.mjs';
 
 const sprites = {
  mite: {
@@ -39,11 +38,18 @@ const growth = ['#122820','#275a4d','#48866a','#80b78b','#e4df95'];
 const ring = Math.PI * 2;
 const enemyBitmaps = new Map();
 
-export function siegeViewport(width, height) {
- const sideHud = width >= height * 1.6 && height < 350;
- const availableHeight = sideHud ? Math.max(1, height - 12) : Math.max(height - 104, height * .70);
- const scale = Math.min(width / siegeField.width, availableHeight / siegeField.height);
- return { x: width / 2, y: height / 2 + (sideHud ? 0 : 11), scale };
+export function siegeViewport(width, height, insets = {}) {
+ const left = (insets.left || 0) + 8;
+ const right = width - (insets.right || 0) - 8;
+ const top = (insets.top || 0) + 60;
+ const bottom = height - (insets.bottom || 0) - 35;
+ const fieldWidth = Math.max(1, right - left);
+ const fieldHeight = Math.max(1, bottom - top);
+ const scale = Math.min(2.2, width / 310, height / 310, fieldWidth / 180, fieldHeight / 180);
+ return {
+  x: (left + right) / 2, y: (top + bottom) / 2, scale,
+  fieldWidth: fieldWidth / scale, fieldHeight: fieldHeight / scale
+ };
 }
 
 function ellipse(c, x, y, radiusX, radiusY, fill, stroke, weight = 1) {
@@ -60,36 +66,13 @@ function ellipse(c, x, y, radiusX, radiusY, fill, stroke, weight = 1) {
  }
 }
 
-function edgeStone(c, x, y, i) {
- c.fillStyle = '#111d18a8';
- c.fillRect(x - 7, y - 3, 14, 8);
- c.fillStyle = i % 4 === 0 ? '#5d6e5c' : '#354f45';
- c.fillRect(x - 6, y - 6, 12, 8);
- c.fillStyle = i % 4 === 0 ? '#9aaf83' : '#698477';
- c.fillRect(x - 4, y - 7, 8, 2);
- if (i % 4 === 0) {
-  c.fillStyle = '#85d8b2';
-  c.fillRect(x - 2, y - 4, 4, 2);
-  c.fillRect(x, y - 2, 1, 3);
- }
-}
-
-function drawArena(c, siege) {
- ellipse(c, 0, 1, 196, 176, '#0f231fd1', '#101c18', 4);
- ellipse(c, 0, 0, 188, 168, '#33534759', '#65806a', 1);
- ellipse(c, 0, 0, 180, 160, null, '#6d977452');
- ellipse(c, 0, 0, 122, 108, null, '#9dbe8a29');
- ellipse(c, 0, 0, 72, 63, null, '#9dbe8a36');
- for (let i = 0; i < 32; i++) {
-  const angle = ring * i / 32;
-  edgeStone(c, Math.round(Math.cos(angle) * 190), Math.round(Math.sin(angle) * 169), i);
- }
- for (let i = 0; i < 36; i++) {
-  const angle = i * 2.4, radius = 30 + i * 4.1;
-  const x = Math.round(Math.cos(angle) * radius);
-  const y = Math.round(Math.sin(angle) * radius * .85);
-  c.fillStyle = i % 3 ? '#9ab18633' : '#bdd1a54d';
-  c.fillRect(x, y, i % 3 ? 3 : 6, 1);
+function drawShrineFloor(c, siege) {
+ ellipse(c, 0, 0, 43, 37, '#122b225c', '#9eb4915e', 1.2);
+ for (let i = 0; i < 8; i++) {
+  const angle = i * ring / 8;
+  const x = Math.round(Math.cos(angle) * 44), y = Math.round(Math.sin(angle) * 38);
+  c.fillStyle = '#9ec8a3ad';
+  c.fillRect(x - 1, y - 1, 3, 3);
  }
  if (siege.hurt) ellipse(c, 0, 1, 47, 42, `rgba(202,85,54,${siege.hurt * .7})`);
 }
@@ -191,10 +174,11 @@ function drawBeat(c, siege) {
 }
 
 export function drawSiege(c, siege, profile, view, pixelRatio, alpha) {
- c.reset();
+ c.setTransform(1, 0, 0, 1, 0, 0);
+ c.clearRect(0, 0, c.canvas.width, c.canvas.height);
  c.setTransform(view.scale * pixelRatio, 0, 0, view.scale * pixelRatio, view.x * pixelRatio, view.y * pixelRatio);
  c.imageSmoothingEnabled = false;
- drawArena(c, siege);
+ drawShrineFloor(c, siege);
  drawAim(c, siege);
  const enemies = [...siege.enemies].sort((a, b) => a.y - b.y);
  for (const enemy of enemies) if (enemy.y < 0) drawEnemy(c, enemy, siege.time, alpha);

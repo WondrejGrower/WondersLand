@@ -1,8 +1,28 @@
 // All coordinates are relative to the defence circle. The viewport only paints them.
 export const siegeField = { width: 450, height: 420, centerRadius: 16 };
 const arcRadius = 42;
-const spawnRadii = { x: 207, y: 189 };
+const spawnMargin = 20;
+const referenceApproach = 190;
 const nextAngle = Math.PI * (3 - Math.sqrt(5));
+
+function edgeDistance(field, dx, dy, margin = 0) {
+ return Math.min((field.width / 2 - margin) / Math.abs(dx),
+  (field.height / 2 - margin) / Math.abs(dy));
+}
+
+function resizePoint(point, before, after, innerRadius = 0, margin = 0) {
+ const distance = Math.hypot(point.x, point.y);
+ if (!distance) return 1;
+ const dx = point.x / distance, dy = point.y / distance;
+ const ratio = (edgeDistance(after, dx, dy, margin) - innerRadius) /
+  (edgeDistance(before, dx, dy, margin) - innerRadius);
+ if (distance > innerRadius) {
+  const radius = innerRadius + (distance - innerRadius) * ratio;
+  point.x = dx * radius;
+  point.y = dy * radius;
+ }
+ return ratio;
+}
 
 export function transactionEnemy(row, rules) {
  const sats = BigInt(row.value);
@@ -16,6 +36,7 @@ export class Siege {
   this.queue = queue;
   this.queue.begin(seed);
   this.levels = workshop;
+  this.field = siegeField;
   this.status = 'waiting';
   this.wave = 1;
   this.cleared = this.kills = this.goldMilli = this.totalSpawns = 0;
@@ -54,11 +75,29 @@ export class Siege {
  }
 
  aim(x, y) {
-  const { width, height } = siegeField;
+  const { width, height } = this.field;
   this.aimPoint = {
    x: Math.max(-width / 2, Math.min(width / 2, x)),
    y: Math.max(-height / 2, Math.min(height / 2, y))
   };
+ }
+
+ resizeArena(width, height) {
+  const before = this.field;
+  if (width === before.width && height === before.height) return;
+  const after = { width, height };
+  for (const enemy of this.enemies) {
+   const contact = siegeField.centerRadius + enemy.radius;
+   enemy.speed *= resizePoint(enemy, before, after, contact, spawnMargin);
+   enemy.previousX = enemy.x;
+   enemy.previousY = enemy.y;
+  }
+  for (const shot of this.shots) resizePoint(shot, before, after);
+  if (this.aimPoint) resizePoint(this.aimPoint, before, after);
+  if (this.beat) resizePoint(this.beat, before, after, 0, spawnMargin);
+  this.flashes.length = 0;
+  this.impacts.length = 0;
+  this.field = after;
  }
 
  pause() {
@@ -102,8 +141,9 @@ export class Siege {
   if (this.beatTimer > 0 || !this.enemies.length) return;
   const enemy = this.enemies.reduce((strongest, candidate) => candidate.health > strongest.health ? candidate : strongest);
   const distance = Math.hypot(enemy.x, enemy.y);
-  const radius = Math.max(58, distance * .7);
-  this.beat = { x: enemy.x / distance * radius, y: enemy.y / distance * radius, until: this.rules.beatLead, target: enemy };
+  const dx = enemy.x / distance, dy = enemy.y / distance;
+  const radius = Math.min(edgeDistance(this.field, dx, dy, 38), Math.max(58, distance * .7));
+  this.beat = { x: dx * radius, y: dy * radius, until: this.rules.beatLead, target: enemy };
  }
 
  finishBeat(result) {
@@ -153,11 +193,15 @@ export class Siege {
   const kind = transactionEnemy(row, this.rules);
   const scale = 1 + .16 * (this.wave - 1);
   const angle = this.angle + this.totalSpawns * nextAngle;
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const distance = edgeDistance(this.field, dx, dy, spawnMargin);
+  const contact = siegeField.centerRadius + kind.radius;
+  const approach = (distance - contact) / (referenceApproach - contact);
   const maxHealth = Math.round(kind.health * scale);
   const enemy = {
    ...kind, health: maxHealth, maxHealth,
-   x: Math.cos(angle) * spawnRadii.x, y: Math.sin(angle) * spawnRadii.y,
-   speed: kind.speed * Math.min(1.6, 1 + .045 * (this.wave - 1)),
+   x: dx * distance, y: dy * distance,
+   speed: kind.speed * approach * Math.min(1.6, 1 + .045 * (this.wave - 1)),
    damage: Math.round(kind.damage * Math.sqrt(scale)),
    attackTimer: .35, frost: 0, flash: 0
   };

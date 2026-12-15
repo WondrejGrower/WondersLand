@@ -471,7 +471,7 @@
   "Wave %1 cleared": "Vlna %1 odražena",
   "Choose an upgrade for this siege.": "Vyber schopnost pro tuhle obranu.",
   "Health": "Životy",
-  "Enemies left: %1": "Zbývá nepřátel: %1",
+  "%1 left": "Zbývá %1",
   "%1× combo": "Kombo ×%1",
   "Arrows · Enter · Space · Esc": "Šipky · Enter · Mezerník · Esc",
   "Release to shoot · Tap the rune with a second finger as its rings meet": "Puštěním vystřel · Jakmile se kruhy runy spojí, klepni na ni druhým prstem",

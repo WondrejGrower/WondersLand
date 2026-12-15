@@ -49,6 +49,13 @@ try {
   await page.locator('#camp-gate').click();
   await page.waitForFunction(() => siegeFixture.game.siege?.totalSpawns > 0);
   await page.waitForFunction(() => document.querySelector('#sheet').hidden);
+  const stage = await page.locator('#scene').boundingBox();
+  assert.equal(stage.x,0);
+  assert.equal(stage.y,0);
+  assert.equal(stage.width,viewport.width);
+  assert.equal(stage.height,viewport.height);
+  assert.equal(await page.locator('header').isVisible(),false);
+  assert.equal(await page.locator('footer').isVisible(),false);
   assert.equal(await page.locator('#touch-controls').isVisible(), false);
   assert.equal(await page.locator('#siege-hud').isVisible(), true);
   assert.match(await page.locator('#siege-wave').textContent(), mobile ? /^Vlna 1$/ : /^Wave 1$/);
@@ -121,9 +128,18 @@ try {
   const selectedSkill = await button('siege-upgrade').getAttribute('data-arg');
   await button('siege-upgrade').click();
   await page.waitForFunction(() => siegeFixture.game.siege.wave === 2);
+  if(mobile&&viewport.height>viewport.width){
+   await page.setViewportSize({width:viewport.height,height:viewport.width});
+   await page.waitForFunction(() => siegeFixture.game.siege.field.width>siegeFixture.game.siege.field.height);
+   const rotated=await page.locator('#scene').boundingBox();
+   assert.equal(rotated.width,viewport.height);
+   assert.equal(rotated.height,viewport.width);
+   assert.equal(await page.evaluate(()=>siegeFixture.game.siege.wave),2);
+  }
   await page.keyboard.press('Escape');
   await button('camp').click();
   await page.waitForSelector('[data-action=dismiss]');
+  assert.equal(await page.locator('header').isVisible(),true);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('wl-v2:wl-progress')));
   assert.equal(saved.siege.bestWave, 1);
   assert.equal(saved.siege.runs, 1);
