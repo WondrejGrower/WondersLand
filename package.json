@@ -40,7 +40,7 @@
     "@scure/base": "2.0.0",
     "esbuild": "0.28.2",
     "playwright": "1.64.1",
-    "postgres": "4.1.1",
+    "postgres": "4.3.0",
     "wrangler": "4.173.1"
   }
 }
