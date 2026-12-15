@@ -420,3 +420,15 @@ during the hold. The landscape multitouch flow also passed. Local Chromium
 verified a single click, release cancellation and mobile portrait controls.
 Desktop WebKit verified firing during a real held mouse drag. All 98 tests,
 npm audit and the checked deploy dry-run passed.
+
+## Permanent Siege training · 2026-12-15
+
+Cloudflare release `f663151` served matching application, simulation, styles,
+balance and Czech translations for `wl-siege-5`. Supabase Edge Function
+`wondersland` v15 was active and production Ranked served Journey-12.
+
+Production Chromium bought two attributes at Training Grounds, restored both
+levels after reloading and applied the higher damage and faster reload to a
+Siege populated with live mempool transactions. The training panel fit a
+320-pixel viewport. All 99 Node tests, browser journeys, npm audit and the
+checked deployment dry-run passed locally.
