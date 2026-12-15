@@ -17,14 +17,14 @@ try{
  await page.keyboard.down('e');await page.waitForSelector('[data-action=siege-start]');await page.keyboard.press('e');assert.equal(await page.locator('[data-action=siege-start]').count(),1);await page.keyboard.up('e');await button('Forest run').click();
  await key('s');await key('ArrowUp');await key('e');await page.waitForFunction(()=>document.querySelector('#sheet').hidden);
  await page.waitForSelector('[data-action=transaction]',{timeout:12000});assert.equal(await page.locator('code').textContent(),sample.txid);
- await key('e');await page.waitForSelector('[data-action=skill]');assert.match(await page.locator('#hud').textContent(),/^0 m/);await key('Escape');
+ await key('e');await page.waitForSelector('[data-action=skill]');await page.waitForFunction(()=>/^0 m/.test(document.querySelector('#hud').textContent));await key('Escape');
  // A rich, isolated fixture exercises every station without altering user data.
  const p=fresh();Object.assign(p,{character:{name:'Willow',class:'gardener',hair:'#d6b96d',skin:'#dfaf87',shirt:'#679e86',hairStyle:1},coins:10000,runs:5,totalDistance:7000,bestDistance:3500,seeds:5,unlocked:['training','strength','agility','magnet','luck','yield','flying','forge','wardrobe','garden','classes','diamond','research2','research3']});
  await page.evaluate(data=>localStorage.setItem('wl-v2:wl-progress',JSON.stringify(data)),p);
  for(const lang of ['en','cs']){
   await page.goto(origin+'/?recorded=1&lang='+lang);await page.waitForFunction(()=>document.body.dataset.ready==='true');await page.waitForFunction(()=>document.querySelector('#sheet').hidden);await page.waitForTimeout(150);await page.screenshot({path:`docs/browser/camp-${lang}.png`});
   await key('F10');await page.waitForSelector('[data-action=language]');await page.screenshot({path:`docs/browser/settings-${lang}.png`});
-  await key('s');await key('e');assert.equal(await page.evaluate(()=>localStorage.getItem('wl-language')),'cs');assert.equal(await page.locator('#settings').textContent(),'Nastavení');
+  await key('s');await key('e');assert.equal(await page.evaluate(()=>localStorage.getItem('wl-language')),'cs');await page.waitForFunction(()=>document.querySelector('#settings').textContent==='Nastavení');
   await button(lang==='en'?'English':'Čeština').click();await key('Escape');await page.reload();await page.waitForFunction(()=>document.body.dataset.ready==='true');await page.waitForFunction(()=>document.querySelector('#sheet').hidden);assert.equal(await page.locator('#settings').textContent(),lang==='en'?'Settings':'Nastavení');
   const box=await page.locator('#scene').boundingBox();await clickStation(page,'training');await page.waitForTimeout(1900);await key('e');await page.waitForSelector('[data-action=buy]');assert.equal(await page.locator('[data-action=class]').count(),0);await page.screenshot({path:`docs/browser/training-${lang}.png`});
   for(const id of ['birch','cannabis','sequoia']){const preview=page.locator(`[data-training-model="${id}"]`);const bounds=await preview.boundingBox();assert.ok(bounds.width<=128&&bounds.height===100);await page.locator(`[data-action=practice][data-arg="${id}"]`).click({trial:true});}
