@@ -171,6 +171,32 @@ test('aiming alone does no damage and a manual shot lands once in the chosen cir
  assert.equal(siege.attackTimer, 0);
 });
 
+test('held touch aim fires only when a target overlaps and stops on release', () => {
+ const q = new Queue();
+ q.receive(rows);
+ const siege = new Siege(rules, q, 7, {});
+ siege.spawnTimer = Infinity;
+ siege.spawn(tx(101, '100000000000'));
+ const enemy = siege.enemies[0];
+ Object.assign(enemy, { x: 125, y: 0, speed: 36 });
+ siege.aim(70, -9, true);
+ assert.equal(siege.shots.length, 0);
+ for (let i = 0; i < 60; i++) siege.step(STEP);
+ assert.equal(siege.shots.length, 1, 'an enemy can enter stationary held aim');
+ for (let i = 0; i < 73; i++) siege.step(STEP);
+ assert.equal(enemy.health, 145 - siege.damage);
+ assert.equal(siege.shots.length, 1, 'held aim fires again when ready');
+ siege.clearAim();
+ for (let i = 0; i < 150; i++) siege.step(STEP);
+ assert.equal(enemy.health, 145 - 2 * siege.damage);
+ assert.equal(siege.shots.length, 0);
+ assert.equal(siege.aimHeld, false);
+ siege.aim(enemy.x, enemy.y - enemy.radius / 2, true);
+ assert.equal(siege.shots.length, 1, 'moving held aim onto an enemy fires immediately');
+ siege.pause();
+ assert.equal(siege.aimHeld, false);
+});
+
 test('rune timing freezes on pause and its input is independent of the shot aim', () => {
  const q = new Queue();
  q.receive(rows);

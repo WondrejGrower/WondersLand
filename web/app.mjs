@@ -385,7 +385,7 @@ function menuHtml(){const g=game,d=g.p;
  if(overlay==='settings')return title(t('Settings'))+'<h2>'+t('Language')+'</h2>'+button('English','language','en',false,language==='en')+button('Čeština','language','cs',false,language==='cs')+'<h2>'+t('Frame rate')+'</h2><div class="frame-rates">'+[60,144].map(fps=>button(fps+' FPS','frame-rate',String(fps),false,frameClock.fps===fps)).join('')+'</div>'+'<p id="frame-rate-status">'+escape(frameRateStatus())+'</p>'+p(t('144 FPS requires a display with a refresh rate of at least 144 Hz.'))+button(t(pwa.installed?'App installed':'Install app'),'install','',pwa.installed)+button(t('Export progress'),'export')+button(t('Import progress'),'import')+p(t('Import can also transfer progress from the native app. The selected file replaces browser progress after confirmation.'))+button(t('Reset character and all progress?'),'reset-confirm')+button(t('Back'),'back');
  if(overlay==='help')return title(t('A small field guide'))+
   p(t('Start Siege from Base Camp. Pick a temporary power after each wave.'))+
-  p(t('Touch: drag and release to shoot. While aiming, tap the rune with a second finger as its rings meet.'))+
+  p(t('Touch: hold the aiming circle over enemies to shoot. Tap the rune with a second finger as its rings meet.'))+
   p(t('Desktop: click to shoot or aim with the arrows and press Enter. Press Space when the rune rings meet.'))+
   p(t('Forest run is available from the camp menu. Jump with Space, Up or a tap. P / Esc pauses, B returns to camp.'))+
   button(t('Back'),'back');
@@ -409,7 +409,7 @@ function menuHtml(){const g=game,d=g.p;
  if(g.station==='wardrobe')return inventoryHtml(true);
  if(g.station==='portal')return title(t('Mempool Siege'))+
   p(t('Defend the shrine. Every creature is born from a recent Bitcoin transaction.'))+
-  p(t(touchMedia.matches?'Touch: drag and release to shoot. While aiming, tap the rune with a second finger as its rings meet.':'Desktop: click to shoot or aim with the arrows and press Enter. Press Space when the rune rings meet.'))+
+  p(t(touchMedia.matches?'Touch: hold the aiming circle over enemies to shoot. Tap the rune with a second finger as its rings meet.':'Desktop: click to shoot or aim with the arrows and press Enter. Press Space when the rune rings meet.'))+
   '<button class="siege-start" type="button" data-action="siege-start">'+escape(t('Defend the shrine'))+'</button>'+
   button(t('Forest run'),'run','false')+button(t('Back'),'close');
  let html=title(t(stationNames[g.station]));
@@ -577,7 +577,7 @@ function siegePoint(event){
 }
 function cancelSiegeAim(){
  siegePointer=null;
- if(game.siege)game.siege.aimPoint=null;
+ game.siege?.clearAim();
 }
 $('scene').onpointerdown=e=>{
  if(!$('sheet').hidden)return;
@@ -593,7 +593,7 @@ $('scene').onpointerdown=e=>{
   siegePointer={id:e.pointerId,type:e.pointerType};
   e.currentTarget.setPointerCapture(e.pointerId);
   e.currentTarget.focus({preventScroll:true});
-  game.siege.aim(point.x,point.y);
+  game.siege.aim(point.x,point.y,e.pointerType==='touch');
   return;
  }
  if(game.phase==='running'){game.jump();return;}
@@ -613,25 +613,26 @@ $('scene').onpointermove=e=>{
  if(game.phase!=='siege'||game.siege.status!=='fighting'||!$('sheet').hidden)return;
  if(siegePointer?e.pointerId!==siegePointer.id:e.pointerType!=='mouse')return;
  const {x,y}=siegePoint(e);
- game.siege.aim(x,y);
+ game.siege.aim(x,y,e.pointerType==='touch');
 };
 $('scene').onpointerup=e=>{
  if(game.phase==='siege'){
   if(e.pointerId!==siegePointer?.id)return;
   siegePointer=null;
+  if(e.pointerType==='touch'){game.siege.clearAim();return;}
   if($('sheet').hidden&&game.siege.status==='fighting'){
    const {x,y}=siegePoint(e);
    game.siege.aim(x,y);
    game.siege.fire();
   }
-  if(e.pointerType!=='mouse')game.siege.aimPoint=null;
+  if(e.pointerType!=='mouse')game.siege.clearAim();
   return;
  }
  game.release();
 };
 $('scene').onpointercancel=e=>{lastCampTap=null;if(!game.siege)game.release();else if(e.pointerId===siegePointer?.id)cancelSiegeAim();};
 $('scene').onlostpointercapture=e=>{if(e.pointerId===siegePointer?.id)cancelSiegeAim();};
-$('scene').onpointerleave=e=>{if(!siegePointer&&game.siege&&e.pointerType==='mouse')game.siege.aimPoint=null;};
+$('scene').onpointerleave=e=>{if(!siegePointer&&game.siege&&e.pointerType==='mouse')game.siege.clearAim();};
 $('siege-pause').onclick=()=>{action('pause');};
 
 function holdControl(button,down,up){
@@ -729,7 +730,7 @@ function paintSiegeHud(){
  setText('siege-pause',t('Pause'));
  const latest=siege.latestEnemy;
  setText('siege-latest',latest?t('Incoming: %1 · %2 sats',t(latest.name),int(latest.sats)):'');
- setText('siege-input-hint',t(touchMedia.matches?'Release to shoot · Tap the rune with a second finger as its rings meet':'Click to shoot · Press Space as the rune rings meet'));
+ setText('siege-input-hint',t(touchMedia.matches?'Hold aim to shoot · Tap the rune with a second finger':'Click to shoot · Press Space as the rune rings meet'));
  setHidden('siege-input-hint',siege.wave>1);
  setText('siege-feedback',t(beatLabels[siege.beatFeedback]||''));
 }

@@ -40,7 +40,7 @@ Větev: [game/roguelite-0.3](https://github.com/WondrejGrower/WondersLand/tree/g
 | Všechny nabídky | WASD nebo šipky, E potvrdit, Esc zpět; funguje i myš |
 | Zadávání jména | Písmena jsou text, Enter/Esc ukončí editaci; Tab také funguje |
 | Tábor | WASD/šipky nebo kliknutí pro pohyb, E u stanoviště |
-| Obrana | Klik nebo Enter vystřelí do zaměřovacího kruhu. Na mobilu tahem zamíříš a puštěním vystřelíš. Runu trefíš mezerníkem nebo druhým prstem při spojení kruhů. |
+| Obrana | Klik nebo Enter vystřelí do zaměřovacího kruhu. Na mobilu drž prst a najeď kruhem na nepřítele. Runu trefíš mezerníkem nebo druhým prstem při spojení kruhů. |
 | Běh | Mezerník/W/↑/klik pro skok, podržení pro výšku; F pro získaný jetpack |
 | Pauza a návrat | P/Esc pauza, B návrat do tábora |
 | Nastavení, nápověda, celá obrazovka | F10, ?, F11 |

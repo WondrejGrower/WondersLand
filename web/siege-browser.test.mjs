@@ -69,26 +69,24 @@ try {
   await page.waitForTimeout(140);
   assert.equal(await page.evaluate(() => siegeFixture.game.siege.time), pausedTime);
   await button('pause').click();
-  const target = await screenPoint(page, 'enemy');
+  const target = await screenPoint(page, mobile ? 'center' : 'enemy');
   const cdp = mobile ? await page.context().newCDPSession(page) : null;
   const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   if (mobile) {
-   const center = await screenPoint(page, 'center');
-   await touch('touchStart', [{ ...center, id: 1 }]);
-   await touch('touchMove', [{ ...target, id: 1 }]);
+   await touch('touchStart', [{ ...target, id: 1 }]);
   } else {
    await page.mouse.move(target.x, target.y);
    await page.mouse.down();
   }
   const aim = await page.evaluate(() => siegeFixture.game.siege.aimPoint);
-  assert.ok(Math.hypot(aim.x, aim.y) > 50);
+  assert.ok(mobile ? Math.hypot(aim.x, aim.y) < 2 : Math.hypot(aim.x, aim.y) > 50);
   await page.waitForFunction(() => siegeFixture.game.siege.beat?.until <= .13 && siegeFixture.game.siege.beat.until > -.03);
   assert.deepEqual(await page.evaluate(() => {
    const s = siegeFixture.game.siege;
    return [s.shots.length, s.kills, s.attackTimer];
-  }), [0,0,0], 'holding the aim gesture cannot fire');
+  }), [0,0,0], 'empty held aim and desktop mouse-down cannot fire');
+  const rune = mobile ? await screenPoint(page, 'rune') : null;
   if (mobile) {
-   const rune = await screenPoint(page, 'rune');
    await touch('touchStart', [{ ...target,id:1 },{ ...rune,id:2 }]);
   } else {
    await page.keyboard.press('Space');
@@ -96,16 +94,20 @@ try {
   await page.waitForFunction(() => siegeFixture.game.siege.timedHits === 1);
   assert.deepEqual(await page.evaluate(() => siegeFixture.game.siege.aimPoint), aim, 'rune input cannot move the aiming circle');
   assert.equal(await page.evaluate(() => siegeFixture.game.siege.attackTimer),0);
-  if (mobile) await touch('touchEnd', []);
-  else await page.mouse.up();
-  await page.waitForFunction(() => siegeFixture.game.siege.attackTimer > 0);
   if (mobile) {
+   const enemy = await screenPoint(page, 'enemy');
+   await touch('touchMove', [{ ...enemy,id:1 },{ ...rune,id:2 }]);
+   await page.waitForFunction(() => siegeFixture.game.siege.attackTimer > 0&&siegeFixture.game.siege.aimHeld);
+   await touch('touchEnd', []);
+   assert.equal(await page.evaluate(() => siegeFixture.game.siege.aimHeld),false);
    const center = await screenPoint(page, 'center');
    await page.waitForFunction(() => !siegeFixture.game.siege.attackTimer);
    await touch('touchStart', [{ ...center,id:1 }]);
    await touch('touchCancel', []);
    assert.equal(await page.evaluate(() => siegeFixture.game.siege.attackTimer),0,'cancelled touch cannot fire');
   } else {
+   await page.mouse.up();
+   await page.waitForFunction(() => siegeFixture.game.siege.attackTimer > 0);
    await page.waitForFunction(() => !siegeFixture.game.siege.attackTimer);
    await page.keyboard.press('Enter');
    await page.waitForFunction(() => siegeFixture.game.siege.attackTimer > 0);
@@ -154,7 +156,7 @@ try {
   assert.equal(await page.locator('#error').isVisible(), false);
   assert.deepEqual(errors, []);
   await page.close();
-  console.log((mobile ? 'Czech multitouch '+viewport.width+'×'+viewport.height : 'Desktop mouse and keyboard') + ': manual siege, independent rune, rewards and side run passed.');
+  console.log((mobile ? 'Czech held aim '+viewport.width+'×'+viewport.height : 'Desktop mouse and keyboard') + ': target attack, independent rune, rewards and side run passed.');
  }
 } finally {
  await browser.close();
