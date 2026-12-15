@@ -384,3 +384,16 @@ attack. The checks used mouse and keyboard on desktop and two touches at a
 mobile landscape size. Both opened Forest run from the camp menu afterward.
 The 95 Node tests, portrait and landscape controls, browser journeys,
 npm audit and checked deployment dry-run passed locally.
+
+## Full-viewport Siege · 2026-12-15
+
+Cloudflare release `6d8580e` served matching HTML, scripts, styles, balance
+and Czech translations for `wl-siege-3`. Supabase Edge Function `wondersland`
+v14 was active, and the production Ranked leaderboard served Journey-12.
+
+Production WebKit with an iPhone 14 viewport verified the full-height arena,
+cleared camp bitmap, aiming at an edge enemy, landscape insets and return
+to camp. Production Chromium verified a live mempool enemy, manual attack
+and independent rune activation with keyboard and multitouch. Locally,
+all 97 tests, viewport rotation, browser journeys, npm audit and the
+checked deployment dry-run passed.
