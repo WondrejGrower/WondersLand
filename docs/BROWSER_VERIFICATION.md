@@ -371,3 +371,16 @@ mempool response, chose an upgrade after wave one and saved the rewards.
 The local PostgreSQL account test restored the Siege record and discovered
 skills in a second Nostr session. All 94 tests, the local browser journeys,
 npm audit and the checked deploy dry-run with Wrangler 4.173.1 passed.
+
+## Manual Siege attacks · 2026-12-15
+
+Cloudflare release `5e1564c` served matching HTML, scripts, styles, balance
+and Czech translations for `wl-siege-2`. Supabase Edge Function `wondersland`
+v13 was active, and the production Ranked leaderboard served Journey-12.
+
+Production Chromium verified the direct Siege entry in camp, a real mempool
+enemy, an aiming hold, independent rune activation and a single release
+attack. The checks used mouse and keyboard on desktop and two touches at a
+mobile landscape size. Both opened Forest run from the camp menu afterward.
+The 95 Node tests, portrait and landscape controls, browser journeys,
+npm audit and checked deployment dry-run passed locally.
