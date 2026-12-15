@@ -9,10 +9,19 @@ const config = JSON.parse(readFileSync(new URL('../src/balance.json', import.met
 const rules = config.siege;
 const tx = (n, value = '50000') => ({ txid: n.toString(16).padStart(64, '0'), value });
 const rows = Array.from({ length: 28 }, (_, i) => tx(i + 1));
-const tickUntil = (game, condition) => {
- for (let i = 0; i < 7200 && !condition(); i++) game.tick(STEP);
+const tickUntil = (game, condition, input = () => {}) => {
+ for (let i = 0; i < 7200 && !condition(); i++) {
+  input(game.siege);
+  game.tick(STEP);
+ }
  assert.ok(condition(), 'expected siege state reached within one minute');
 };
+function fireAtFirstEnemy(siege) {
+ const enemy = siege.enemies[0];
+ if (!enemy || siege.attackTimer) return;
+ siege.aim(enemy.x, enemy.y - enemy.radius / 2);
+ siege.fire();
+}
 function character(save = () => {}) {
  const game = new Game(config, undefined, save);
  game.create('Test Bug', { class: 'gardener' });
@@ -32,7 +41,7 @@ test('one distinct real transaction per enemy, including the first large transac
  assert.equal(enemy.maxHealth, 145);
  assert.equal(transactionEnemy(tx(2, '420000000'), rules).id, 'golem');
  assert.equal(transactionEnemy(tx(2, '420000000'), rules).variant, true);
- tickUntil(game, () => game.siege.status === 'waiting');
+ tickUntil(game, () => game.siege.status === 'waiting', fireAtFirstEnemy);
  const time = game.siege.time;
  game.receive([first, { ...tx(2), value: 'bad' }]);
  game.tick(.2);
@@ -47,7 +56,7 @@ test('a siege pays once, preserves runner records and stages camp unlocks', () =
  const game = character(p => { saved = structuredClone(p); });
  game.receive(rows);
  game.startSiege(12);
- tickUntil(game, () => game.siege.status === 'upgrade');
+ tickUntil(game, () => game.siege.status === 'upgrade', fireAtFirstEnemy);
  const wave = game.siege;
  assert.equal(wave.cleared, 1);
  assert.equal(wave.kills, rules.firstWaveSize);
@@ -98,7 +107,33 @@ test('a live enemy can defeat the shrine and remains traceable on the result', (
  assert.deepEqual(game.p.announcements, ['training']);
 });
 
-test('aim prioritizes the selected lane and rune timing freezes on pause', () => {
+test('aiming alone does no damage and a manual shot lands once in the chosen circle', () => {
+ const q = new Queue();
+ q.receive(rows);
+ const siege = new Siege(rules, q, 7, {});
+ siege.spawnTimer = Infinity;
+ for (let i = 0; i < 3; i++) siege.spawn(tx(i + 101, '100000000'));
+ const [other, first, second] = siege.enemies;
+ Object.assign(other, { x: 70, y: 0 });
+ Object.assign(first, { x: -110, y: 0 });
+ Object.assign(second, { x: -110, y: 19 });
+ siege.aim(-100, 4);
+ for (let i = 0; i < 40; i++) siege.step(STEP);
+ assert.deepEqual(siege.enemies.map(enemy => enemy.health), [65, 65, 65]);
+ assert.equal(siege.shots.length, 0);
+ assert.ok(siege.fire());
+ assert.equal(siege.fire(), false, 'cooldown prevents a second shot');
+ siege.aim(70, 0);
+ assert.equal(first.health, 65, 'damage only occurs when the shot lands');
+ for (let i = 0; i < 100; i++) siege.step(STEP);
+ assert.equal(other.health, 65, 'changing aim cannot steer a shot after release');
+ assert.equal(first.health, 65-rules.damage);
+ assert.equal(second.health, 65-rules.damage);
+ assert.equal(siege.shots.length, 0);
+ assert.equal(siege.attackTimer, 0);
+});
+
+test('rune timing freezes on pause and its input is independent of the shot aim', () => {
  const q = new Queue();
  q.receive(rows);
  const siege = new Siege(rules, q, 7, {});
@@ -106,10 +141,6 @@ test('aim prioritizes the selected lane and rune timing freezes on pause', () =>
  siege.spawn(tx(102, '100000000'));
  Object.assign(siege.enemies[0], { x: 70, y: 0 });
  Object.assign(siege.enemies[1], { x: -110, y: 0 });
- siege.aim(-1, 0);
- assert.ok(siege.shoot());
- assert.equal(siege.enemies[0].health, 65);
- assert.equal(siege.enemies[1].health, 65-rules.damage);
  siege.beatTimer = 0;
  siege.markBeat(STEP);
  assert.ok(siege.beat);
@@ -127,11 +158,14 @@ test('aim prioritizes the selected lane and rune timing freezes on pause', () =>
  siege.markBeat(STEP);
  siege.beat.until = 0;
  siege.health = 90;
+ siege.aim(-80, -40);
  const { x, y } = siege.beat;
  assert.equal(siege.hitBeat({ x, y }), true);
  assert.equal(siege.beatFeedback, 'perfect');
  assert.equal(siege.timedHits, 1);
  assert.equal(siege.health, 95);
+ assert.deepEqual(siege.aimPoint,{x:-80,y:-40});
+ assert.equal(siege.shots.length,0);
  siege.beatTimer = 0;
  siege.markBeat(STEP);
  siege.beat.until = -rules.beatWindow;
@@ -147,12 +181,12 @@ test('at rank II the forked lightning and hoarfrost combo spreads chill', () => 
  siege.spawn(tx(21, '100000000'));
  siege.spawn(tx(22, '100000000'));
  Object.assign(siege.enemies[0], { x: 90, y: 0 });
- Object.assign(siege.enemies[1], { x: 90, y: 20 });
- siege.shoot();
+ Object.assign(siege.enemies[1], { x: 90, y: 40 });
+ siege.impact({x:90,y:-6.5});
  assert.equal(siege.enemies[0].frost, 2);
  assert.equal(siege.enemies[1].frost, 0);
  siege.ranks.frost++;
- siege.shoot();
+ siege.impact({x:90,y:-6.5});
  assert.equal(siege.enemies[1].frost, 2);
 });
 
@@ -162,7 +196,10 @@ test('siege simulation has identical results at 60 and 144 render steps', () => 
   game.receive(rows);
   game.startSiege(2);
   const clock = new FixedSimulation();
-  for (let frame = 0; frame < fps * 5; frame++) clock.advance(game, 1 / fps);
+  for (let second = 0; second < 5; second++) {
+   fireAtFirstEnemy(game.siege);
+   for (let frame = 0; frame < fps; frame++) clock.advance(game, 1 / fps);
+  }
   return { time: game.siege.time, health: game.siege.health, kills: game.siege.kills,
    enemies: game.siege.enemies.map(enemy => [enemy.x, enemy.y, enemy.health]), used: [...game.q.used] };
  }

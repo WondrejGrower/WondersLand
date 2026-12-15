@@ -4,10 +4,11 @@
 
 **Pro hráče i LLM: [Jak funguje aktuální balance](docs/BALANCE.md).**
 [Ověřené serverové běhy, bezpečnostní opravy a dočasný admin test](docs/SECURITY_HARDENING.md).
-V táboře dojdi k bráně a otevři **Obléhání mempoolu**. Braň svatyni před
+V táboře vyber **Bránit svatyni** a spusť **Obléhání mempoolu**. Braň svatyni před
 nepřáteli z nedávných bitcoinových transakcí, trefuj načasované runy a po
 každé vlně si vyber schopnost do konce obrany. Mince a oblečení se ukládají
-do téhož postupu jako v táboře. U brány je dostupný i původní běh lesem.
+do téhož postupu jako v táboře. Běh lesem najdeš jako vedlejší režim v nabídce
+tábora nebo u brány.
 Ranked používá serverově ověřovanou běžeckou simulaci Journey-12.
 
 Jedinou verzí je **webová hra a instalovatelná PWA na wondersland.online**. Podle
@@ -39,7 +40,7 @@ Větev: [game/roguelite-0.3](https://github.com/WondrejGrower/WondersLand/tree/g
 | Všechny nabídky | WASD nebo šipky, E potvrdit, Esc zpět; funguje i myš |
 | Zadávání jména | Písmena jsou text, Enter/Esc ukončí editaci; Tab také funguje |
 | Tábor | WASD/šipky nebo kliknutí pro pohyb, E u stanoviště |
-| Obrana | Automatická střelba, směr myší/tahem/šipkami. Klik, klepnutí na runu nebo mezerník při spojení kruhů. |
+| Obrana | Klik nebo Enter vystřelí do zaměřovacího kruhu. Na mobilu tahem zamíříš a puštěním vystřelíš. Runu trefíš mezerníkem nebo druhým prstem při spojení kruhů. |
 | Běh | Mezerník/W/↑/klik pro skok, podržení pro výšku; F pro získaný jetpack |
 | Pauza a návrat | P/Esc pauza, B návrat do tábora |
 | Nastavení, nápověda, celá obrazovka | F10, ?, F11 |

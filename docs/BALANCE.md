@@ -8,9 +8,9 @@ This document describes the implementation, not a promise of calibrated playtime
 Security update: verified server progression and historical community records
 are now separate; see the monthly-record section below.
 
-## Obléhání mempoolu · `wl-siege-1`
+## Obléhání mempoolu · `wl-siege-2`
 
-U brány v táboře lze zahájit osobní obranu svatyně. Každý nepřítel pochází
+Tlačítko **Bránit svatyni** v táboře zahájí osobní obranu. Každý nepřítel pochází
 z jedné skutečné nedávné transakce a přebírá její TXID a přesnou částku
 v satoshi jako řetězec. Stejná transakce se v jedné obraně neobjeví dvakrát.
 Pokud nové transakce dojdou, už přítomní nepřátelé se dobojují. Hra pak
@@ -24,9 +24,12 @@ počká na doplnění zásoby. Velikost obra se nikdy neposuzuje podle síly hr�
 | 100 000 000 000 | Strážce sekvojí | 145 | 15 |
 
 První vlna má šest nepřátel. Každá další přidává dva do limitu 18 a
-zvyšuje odolnost nepřátel. Bug automaticky střílí na nejbližšího nepřítele
-nebo do vybraného směru. Při spojení kruhů lze klepnout na runu nebo stisknout
-mezerník. Běžné trefení má okno ±180 ms, přesné ±75 ms. Přesná trefa dává
+zvyšuje odolnost nepřátel. Ručně vystřelená střela dopadne do zaměřeného kruhu,
+zasáhne nepřátele v dosahu 31 světových pixelů a má základní poškození 18.
+Na mobilu hráč tahem zamíří a puštěním vystřelí. Na PC může vystřelit myší nebo
+zamířit šipkami a stisknout Enter. Při spojení kruhů hráč klepne na runu druhým
+prstem během míření nebo stiskne mezerník. Běžné trefení má okno ±180 ms,
+přesné ±75 ms. Přesná trefa dává
 2,5násobek poškození střely a vrací pět životů.
 
 Po vlně se vybírá dočasné vylepšení. Jinovatka II společně s Řetězovým

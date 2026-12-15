@@ -40,8 +40,10 @@ const ring = Math.PI * 2;
 const enemyBitmaps = new Map();
 
 export function siegeViewport(width, height) {
- const scale = Math.min(width / siegeField.width, Math.max(height - 104, height * .70) / siegeField.height);
- return { x: width / 2, y: height / 2 + 11, scale };
+ const sideHud = width >= height * 1.6 && height < 350;
+ const availableHeight = sideHud ? Math.max(1, height - 12) : Math.max(height - 104, height * .70);
+ const scale = Math.min(width / siegeField.width, availableHeight / siegeField.height);
+ return { x: width / 2, y: height / 2 + (sideHud ? 0 : 11), scale };
 }
 
 function ellipse(c, x, y, radiusX, radiusY, fill, stroke, weight = 1) {
@@ -134,17 +136,45 @@ function drawEnemy(c, enemy, time, alpha) {
  }
 }
 
-function drawAim(c, angle) {
- if (angle === null) return;
- const x = Math.cos(angle), y = Math.sin(angle);
- c.setLineDash([2, 5]);
- c.strokeStyle = '#bde7b49c';
- c.lineWidth = 1.2;
+function drawAim(c, siege) {
+ if (!siege.aimPoint) return;
+ const { x, y } = siege.aimPoint, radius = siege.rules.blastRadius;
+ const ready = siege.attackTimer === 0;
+ ellipse(c, x, y, radius, radius, '#d6a75716', '#0a1714c4', 3.5);
+ ellipse(c, x, y, radius, radius, null, ready ? '#f5cb80' : '#c8b6857a', 1.4);
+ c.strokeStyle = '#ffdb91';
+ c.lineWidth = 1.5;
  c.beginPath();
- c.moveTo(x * 29, y * 29);
- c.lineTo(x * 163, y * 163);
+ c.moveTo(x - 6, y);c.lineTo(x + 6, y);
+ c.moveTo(x, y - 6);c.lineTo(x, y + 6);
  c.stroke();
- c.setLineDash([]);
+ if (ready) return;
+ c.beginPath();
+ c.arc(x, y, radius + 3, -Math.PI / 2, -Math.PI / 2 + ring * (1 - siege.attackTimer / siege.attackDelay));
+ c.stroke();
+}
+
+function drawShots(c, siege) {
+ for (const { x, y, age, duration } of siege.shots) {
+  const progress = age / duration;
+  const lift = Math.sin(Math.PI * progress) * 18;
+  const px = x * progress, py = y * progress - (1 - progress) * 12 - lift;
+  ellipse(c, px, py, 5, 5, '#d08b4080');
+  c.fillStyle = '#ffe3a2';
+  c.fillRect(Math.round(px) - 2, Math.round(py) - 2, 5, 5);
+ }
+ for (const { x, y, age } of siege.impacts) {
+  const progress = age / .26;
+  const radius = siege.rules.blastRadius;
+  c.globalAlpha = 1 - progress;
+  ellipse(c, x, y, radius * (.42 + .58 * progress), radius * (.42 + .58 * progress), '#f9c2784a', '#f7cb81', 1.8);
+  for (let i = 0; i < 7; i++) {
+   const angle = ring * i / 7 + .25, travel = radius * (.32 + .75 * progress);
+   c.fillStyle = i % 2 ? '#f5b761' : '#ffebbd';
+   c.fillRect(Math.round(x + Math.cos(angle) * travel), Math.round(y + Math.sin(angle) * travel), 2, 2);
+  }
+ }
+ c.globalAlpha = 1;
 }
 
 function drawBeat(c, siege) {
@@ -165,7 +195,7 @@ export function drawSiege(c, siege, profile, view, pixelRatio, alpha) {
  c.setTransform(view.scale * pixelRatio, 0, 0, view.scale * pixelRatio, view.x * pixelRatio, view.y * pixelRatio);
  c.imageSmoothingEnabled = false;
  drawArena(c, siege);
- drawAim(c, siege.aimAngle);
+ drawAim(c, siege);
  const enemies = [...siege.enemies].sort((a, b) => a.y - b.y);
  for (const enemy of enemies) if (enemy.y < 0) drawEnemy(c, enemy, siege.time, alpha);
  ellipse(c, 0, 5, 26, 13, '#11231c', '#5a8171', 1.4);
@@ -174,10 +204,11 @@ export function drawSiege(c, siege, profile, view, pixelRatio, alpha) {
  miniature(c, 0, 2, 28, profile.character, Math.floor(siege.time * 2),
   profile.hands, profile.boots, 'idle', profile.equipment, siege.facingLeft);
  for (const enemy of enemies) if (enemy.y >= 0) drawEnemy(c, enemy, siege.time, alpha);
+ drawShots(c, siege);
  for (const flash of siege.flashes) {
   c.globalAlpha = 1 - flash.age / .20;
-  c.strokeStyle = flash.beat ? '#ffe0a6' : flash.frozen || flash.arc ? '#a3eaf3' : '#f5cb80';
-  c.lineWidth = flash.beat ? 4 : flash.arc ? 1.5 : 2;
+  c.strokeStyle = flash.beat ? '#ffe0a6' : '#a3eaf3';
+  c.lineWidth = flash.beat ? 4 : 1.5;
   c.beginPath();
   c.moveTo(flash.x, flash.y);
   c.lineTo((flash.x + flash.toX) / 2 + 4, (flash.y + flash.toY) / 2 - 3);

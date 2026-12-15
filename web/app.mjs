@@ -38,6 +38,7 @@ if(adminTest){data.adminTest=true;data.coins=1000000000;}
 let game;try{game=new Game(config,data,persist);if([3,4].includes(data.schemaVersion))game.persist();}catch(e){blocked=true;game=new Game(config,fresh(),()=>{});showError(e.message);}
 game.replay=recorded;
 let pendingImport=null,creationRole='gardener',selectedItem='';
+let siegePointer=null;
 let camera={left:0,top:0,width:640,height:360},sceneWidth=640,sceneHeight=360,immersiveFallback=false;
 const touchMedia=matchMedia('(pointer:coarse)');
 const frameClock=new FrameClock(frameRate(localStorage.getItem('wl-frame-rate'))),simulation=new FixedSimulation();
@@ -379,7 +380,12 @@ function menuHtml(){const g=game,d=g.p;
  if(overlay==='verified')return verifiedHtml();
  if(overlay==='install')return title(t('Install WondersLand'))+p(t('Add WondersLand to your home screen to open it like an app.'))+(pwa.canInstall?button(t('Install app'),'install-native'):'')+p(t('Desktop: open this site in Chrome or Chromium and choose Install app in the browser menu.'))+p(t('Android: open the browser menu and choose Install app or Add to Home screen.'))+p(t('iPhone / iPad: open this site in Safari, tap Share, then Add to Home Screen. Keep Open as Web App enabled if offered.'))+p(t('An internet connection is needed to open the game and receive live transactions. Your progress is saved on this device.'))+p(t('Before installing, export your progress in Settings. If the installed app opens with a new character, import that file; some browsers keep app storage separate.'))+button(t('Back'),'settings');
  if(overlay==='settings')return title(t('Settings'))+'<h2>'+t('Language')+'</h2>'+button('English','language','en',false,language==='en')+button('Čeština','language','cs',false,language==='cs')+'<h2>'+t('Frame rate')+'</h2><div class="frame-rates">'+[60,144].map(fps=>button(fps+' FPS','frame-rate',String(fps),false,frameClock.fps===fps)).join('')+'</div>'+'<p id="frame-rate-status">'+escape(frameRateStatus())+'</p>'+p(t('144 FPS requires a display with a refresh rate of at least 144 Hz.'))+button(t(pwa.installed?'App installed':'Install app'),'install','',pwa.installed)+button(t('Export progress'),'export')+button(t('Import progress'),'import')+p(t('Import can also transfer progress from the native app. The selected file replaces browser progress after confirmation.'))+button(t('Reset character and all progress?'),'reset-confirm')+button(t('Back'),'back');
- if(overlay==='help')return title(t('A small field guide'))+p(t('At the gate, choose Mempool Siege. Drag to aim and tap the rune as its rings meet. Choose a temporary power after each wave.'))+p(t('MENUS: WASD or arrows to select, E to confirm, Esc to go back. Mouse also works.\nCAMP: WASD or arrows to walk, E at the portal to choose a skill and start from 0 m.\nRUN: Space / W / Up or click to jump; hold for height. F operates an acquired jetpack. P / Esc pauses. B returns to camp. F11 changes fullscreen.\n\nExplore one continuous forest. Systems unlock through live expeditions and distance. Training grants no permanent rewards. Coins are game points, not bitcoin.'))+button(t('Back'),'back');
+ if(overlay==='help')return title(t('A small field guide'))+
+  p(t('Start Siege from Base Camp. Pick a temporary power after each wave.'))+
+  p(t('Touch: drag and release to shoot. While aiming, tap the rune with a second finger as its rings meet.'))+
+  p(t('Desktop: click to shoot or aim with the arrows and press Enter. Press Space when the rune rings meet.'))+
+  p(t('Forest run is available from the camp menu. Jump with Space, Up or a tap. P / Esc pauses, B returns to camp.'))+
+  button(t('Back'),'back');
  if(g.phase==='siege')return siegeMenu();
  if(g.phase==='creation')return title(t('Create your wanderer'))+p(t('One character. Endless expeditions.'))+(blocked?p(t('Saved progress is damaged. It was not overwritten. Reset requires confirmation.')):'')+`<input id="name" type="text" maxlength="24" autocomplete="off" placeholder="${escape(t('Name'))}" value="${escape(nameDraft)}"><div class="appearance"><canvas id="portrait" width="24" height="40"></canvas><div>${appearanceButtons()}</div></div>`+'<h2>'+t('Choose your role')+'</h2><div class="roles">'+config.classes.map(c=>button(t(c.name),'creation-role',c.id,false,creationRole===c.id)).join('')+'</div>'+p(roleDescription(creationRole))+p(t('Your role is permanent. Changing it requires resetting your character and progress.'))+button(t('Make camp'),'create','',!nameDraft.trim()||blocked);
  if(g.phase==='upgrade')return title(t('Choose a skill at %1 m',int(g.nextChoice-config.run.choiceEveryMetres)))+
@@ -400,7 +406,7 @@ function menuHtml(){const g=game,d=g.p;
  if(g.station==='wardrobe')return inventoryHtml(true);
  if(g.station==='portal')return title(t('Mempool Siege'))+
   p(t('Defend the shrine. Every creature is born from a recent Bitcoin transaction.'))+
-  p(t('Your bolts fire automatically. Aim by dragging or using the arrows. Tap the rune when its rings meet, or press Space at that moment.'))+
+  p(t(touchMedia.matches?'Touch: drag and release to shoot. While aiming, tap the rune with a second finger as its rings meet.':'Desktop: click to shoot or aim with the arrows and press Enter. Press Space when the rune rings meet.'))+
   '<button class="siege-start" type="button" data-action="siege-start">'+escape(t('Defend the shrine'))+'</button>'+
   button(t('Forest run'),'run','false')+button(t('Back'),'close');
  let html=title(t(stationNames[g.station]));
@@ -422,7 +428,7 @@ function closeDialog(){
  if(document.activeElement?.matches('input,textarea,select'))document.activeElement.blur();
  back();
 }
-function renderMenu(){const key=JSON.stringify([game.phase,game.siege?.status,game.station,game.p.announcements[0],overlay,language,revision,Math.ceil(game.countdown||0),game.phase==='upgrade'?game.nextChoice:0,game.station==='mine'?game.mineBalance().coins:0]);if(key===lastView)return;lastView=key;const helpLabel=t('A small field guide');$('help').setAttribute('aria-label',helpLabel);$('help').querySelector('.help-label').textContent=helpLabel;const html=menuHtml();$('sheet').hidden=!html;if(!html){if($('sheet').contains(document.activeElement))document.activeElement.blur();return;}game.moves.clear();game.target=null;if(game.siege)game.siege.aimAngle=null;const focused=document.activeElement?.dataset?.action,arg=document.activeElement?.dataset?.arg;const closeDisabled=authBusy||(overlay==='opening'&&accountChecking)||(overlay==='verified'&&verified.busy);
+function renderMenu(){const key=JSON.stringify([game.phase,game.siege?.status,game.station,game.p.announcements[0],overlay,language,revision,Math.ceil(game.countdown||0),game.phase==='upgrade'?game.nextChoice:0,game.station==='mine'?game.mineBalance().coins:0]);if(key===lastView)return;lastView=key;const helpLabel=t('A small field guide');$('help').setAttribute('aria-label',helpLabel);$('help').querySelector('.help-label').textContent=helpLabel;const html=menuHtml();$('sheet').hidden=!html;if(!html){if($('sheet').contains(document.activeElement)){if(game.phase==='siege')$('scene').focus({preventScroll:true});else document.activeElement.blur();}return;}game.moves.clear();game.target=null;cancelSiegeAim();const focused=document.activeElement?.dataset?.action,arg=document.activeElement?.dataset?.arg;const closeDisabled=authBusy||(overlay==='opening'&&accountChecking)||(overlay==='verified'&&verified.busy);
  $('menu').innerHTML='<div class="dialog-tools"><button type="button" class="window-close" data-action="dialog-close" aria-label="'+escape(t('Close window'))+'"'+(closeDisabled?' disabled':'')+'>×</button></div>'+html;
  for(const canvas of $('menu').querySelectorAll('[data-skill-icon]'))drawSkillIcon(canvas.getContext('2d'),canvas.dataset.skillIcon);
  const nsec=$('nsec-key');if(nsec)nsec.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();submitNsec();}};
@@ -473,7 +479,7 @@ function action(act,arg){try{
  else if(act==='creation-role'&&game.phase==='creation'&&config.classes.some(c=>c.id===arg))creationRole=arg;
  else if(act==='skill-book'&&game.phase==='camp')overlay='skill-book';
  else if(act==='choose-upgrade')game.chooseUpgrade(Number(arg));
- else if(act==='siege-start'&&!verified.active&&game.startSiege())feed.wake();
+ else if(act==='siege-start'&&!verified.active&&game.startSiege()){cancelSiegeAim();$('scene').focus({preventScroll:true});feed.wake();}
  else if(act==='siege-upgrade'&&game.siege?.choose(arg)){game.saveSiege();feed.wake();}
  else if(act==='siege-transaction'&&[game.siege?.lastAttacker?.txid,game.siege?.lastDefeated?.txid].includes(arg)&&/^[a-f0-9]{64}$/.test(arg))window.open('https://mempool.space/tx/'+arg,'_blank','noopener,noreferrer');
  else if(act==='inspect-clothing')selectedItem=arg;
@@ -484,13 +490,24 @@ function action(act,arg){try{
  else if(act==='export'){game.saveCheckpoint();download(adminTest?'wondersland-admin-test-progress.json':'wondersland-progress.json',game.p);}
  else if(act==='import-apply'&&pendingImport){localStorage.setItem(progressKey+'-before-import',JSON.stringify(game.p));const replacement=new Game(config,pendingImport,()=>{});replacement.replay=recorded;localStorage.setItem(progressKey,JSON.stringify(replacement.p));mineVersion=JSON.stringify(replacement.p.mine??null);replacement.saveAdapter=persist;blocked=false;game=replacement;if(accountAttached)game.persist();bindScores();pendingImport=null;overlay='settings';}
  else if(act==='import')$('import').click();touch();renderMenu();if(act==='inspect-clothing')$('menu').querySelector('.item-detail button')?.focus();}catch(e){showError(e.message);}}
-$('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(b&&!b.disabled){if($('name'))b.focus({preventScroll:true});action(b.dataset.action,b.dataset.arg);}});$('camp-gate').onclick=()=>{if(game.phase==='camp'&&!overlay&&!game.station){game.moves.clear();game.target={x:campPortal.x,y:campPortal.y};}};$('verified').onclick=()=>action('verified');$('leaderboard').onclick=()=>action('leaderboard');$('menu').addEventListener('change',e=>{if(e.target.id==='board-month'){boardMonth=e.target.value;boardMonthExplicit=true;loadBoard();}});$('settings').onclick=()=>action('settings');$('account').onclick=()=>action('account');$('inventory').onclick=()=>action('inventory');$('help').onclick=()=>action('help');$('interact').onclick=()=>{game.interact();touch();};
+$('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(b&&!b.disabled){if($('name'))b.focus({preventScroll:true});action(b.dataset.action,b.dataset.arg);}});$('verified').onclick=()=>action('verified');$('leaderboard').onclick=()=>action('leaderboard');$('menu').addEventListener('change',e=>{if(e.target.id==='board-month'){boardMonth=e.target.value;boardMonthExplicit=true;loadBoard();}});$('settings').onclick=()=>action('settings');$('account').onclick=()=>action('account');$('inventory').onclick=()=>action('inventory');$('help').onclick=()=>action('help');$('interact').onclick=()=>{game.interact();touch();};
+$('camp-gate').onclick=()=>{
+ if(game.phase!=='camp'||overlay||game.station||game.p.announcements.length)return;
+ if(!recorded){action('siege-start');return;}
+ game.moves.clear();
+ game.target={x:campPortal.x,y:campPortal.y};
+};
+$('forest-run').onclick=()=>{
+ if(game.phase==='camp'&&!verified.active&&!overlay&&!game.station&&!game.p.announcements.length)action('run','false');
+};
 $('import').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>2e6)throw Error('Invalid progress file');const input=JSON.parse(await file.text());if(!adminTest&&input.adminTest)throw Error('Admin test progress cannot be imported into regular play');const next=migrate(input,config);pendingImport=next;overlay='import-confirm';touch();renderMenu();}catch(error){showError(error.message);}finally{e.target.value='';}};
 function moveFocus(dx,dy){const list=[...$('menu').querySelectorAll('button:not(.window-close):not(:disabled),input:not(:disabled)')].filter(e=>e.offsetParent!==null);if(!list.length)return;const current=document.activeElement,index=list.indexOf(current);if(index<0){list[0].focus();return;}const p=current.getBoundingClientRect();let best=null,cost=Infinity;for(const item of list){if(item===current)continue;const q=item.getBoundingClientRect(),x=q.x+q.width/2-p.x-p.width/2,y=q.y+q.height/2-p.y-p.height/2,along=x*dx+y*dy,across=Math.abs(x*dy-y*dx);if(along>2&&along+across*3<cost){best=item;cost=along+across*3;}}(best||list[(index+(dx+dy>0?1:list.length-1))%list.length]).focus();document.activeElement.scrollIntoView({block:'nearest'});}
 const directions={w:'up',ArrowUp:'up',s:'down',ArrowDown:'down',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right'};
-function aimWithKeys(){
- game.siege.aim(Number(game.moves.has('right'))-Number(game.moves.has('left')),
-  Number(game.moves.has('down'))-Number(game.moves.has('up')));
+function aimWithKeys(direction){
+ const {x,y}=game.siege.aimPoint??{x:0,y:0};
+ const horizontal=Number(direction==='right')-Number(direction==='left');
+ const vertical=Number(direction==='down')-Number(direction==='up');
+ game.siege.aim(x+18*horizontal,y+18*vertical);
 }
 const headerToggle=$('header-toggle'),headerActions=$('header-actions');
 const compactHeader=matchMedia('(max-width: 760px)');
@@ -530,30 +547,46 @@ document.addEventListener('keydown',e=>{
  if(e.target.closest?.('#touch-controls')&&[' ','Enter'].includes(key)&&$('sheet').hidden)return;if(typing&&key!=='Escape')return;if(key==='F10'){e.preventDefault();if(!e.repeat)action('settings');return;}if(key==='Escape'&&immersiveFallback){e.preventDefault();immersiveFallback=false;syncFullscreen();return;}if(key==='Escape'){e.preventDefault();if(!e.repeat){back();renderMenu();}return;}if(key==='?'&&!e.repeat){e.preventDefault();action('help');return;}
  if(!$('sheet').hidden){if(key===' '){e.preventDefault();return;}if(key==='Enter'){e.preventDefault();if(!e.repeat&&document.activeElement?.matches('#menu button:not(:disabled)'))document.activeElement.click();return;}const dir=directions[key];if(dir){e.preventDefault();moveFocus(dir==='left'?-1:dir==='right'?1:0,dir==='up'?-1:dir==='down'?1:0);}else if(key.toLowerCase()==='e'){e.preventDefault();if(!e.repeat&&document.activeElement?.matches('#menu button:not(:disabled)'))document.activeElement.click();}return;}
  if(key.toLowerCase()==='e'){e.preventDefault();if(!e.repeat){if(document.activeElement?.matches('header button'))document.activeElement.click();else game.interact();renderMenu();}return;}
- if(game.phase==='siege'&&(directions[key]||key===' ')){
-  if(key===' '&&e.target.closest?.('button'))return;
+ if(game.phase==='siege'&&(directions[key]||[' ','Enter'].includes(key))){
+  if([' ','Enter'].includes(key)&&e.target.closest?.('button'))return;
   e.preventDefault();
-  if(directions[key]){game.moves.add(directions[key]);aimWithKeys();}
-  else if(!e.repeat)game.siege.hitBeat();
+  if(game.siege.status!=='fighting')return;
+  if(directions[key]){if(!siegePointer)aimWithKeys(directions[key]);}
+  else if(!e.repeat){
+   if(key===' ')game.siege.hitBeat();
+   else game.siege.fire();
+  }
   return;
  }
  if(directions[key]&&game.phase==='camp'){e.preventDefault();openOnArrival=null;game.target=null;game.moves.add(directions[key]);}
  else if([' ','w','ArrowUp'].includes(key)&&game.phase==='running'){e.preventDefault();if(!e.repeat)game.jump();}
  else if(key.toLowerCase()==='f')game.jet=true;else if(key.toLowerCase()==='p'&&!e.repeat){game.pause();renderMenu();}else if(key.toLowerCase()==='b'&&!e.repeat){if(verified.active){verifiedTask(leaveVerified);return;}game.camp();renderMenu();}},true);
-document.addEventListener('keyup',e=>{const key=inputKey(e);if(e.target.closest?.('header button, #touch-controls, .window-close')&&[' ','Enter'].includes(key))return;if(!$('sheet').hidden&&!e.target.matches?.('input,textarea,select')&&[' ','Enter'].includes(key))e.preventDefault();if(directions[key]&&game.moves.delete(directions[key])&&game.phase==='siege')aimWithKeys();if([' ','w','ArrowUp'].includes(key))game.release();if(key.toLowerCase()==='f')game.jet=false;},true);
+document.addEventListener('keyup',e=>{const key=inputKey(e);if(e.target.closest?.('header button, #touch-controls, .window-close')&&[' ','Enter'].includes(key))return;if(!$('sheet').hidden&&!e.target.matches?.('input,textarea,select')&&[' ','Enter'].includes(key))e.preventDefault();if(directions[key])game.moves.delete(directions[key]);if([' ','w','ArrowUp'].includes(key))game.release();if(key.toLowerCase()==='f')game.jet=false;},true);
 let lastCampTap=null,openOnArrival=null;
 function siegePoint(event){
  const box=event.currentTarget.getBoundingClientRect();
  const view=siegeViewport(box.width,box.height);
  return {x:(event.clientX-box.left-view.x)/view.scale,y:(event.clientY-box.top-view.y)/view.scale};
 }
+function cancelSiegeAim(){
+ siegePointer=null;
+ if(game.siege)game.siege.aimPoint=null;
+}
 $('scene').onpointerdown=e=>{
  if(!$('sheet').hidden)return;
  if(game.phase==='siege'){
-  if(!e.isPrimary||e.button!==0)return;
+  if(e.button!==0||game.siege.status!=='fighting')return;
   const point=siegePoint(e);
+  if(siegePointer){
+   // A second touch times the rune while the first pointer owns the aiming gesture.
+   if(siegePointer.type==='touch'&&e.pointerType==='touch'&&e.pointerId!==siegePointer.id)game.siege.hitBeat(point);
+   return;
+  }
+  if(!e.isPrimary)return;
+  siegePointer={id:e.pointerId,type:e.pointerType};
   e.currentTarget.setPointerCapture(e.pointerId);
-  if(!game.siege.hitBeat(point))game.siege.aim(point.x,point.y);
+  e.currentTarget.focus({preventScroll:true});
+  game.siege.aim(point.x,point.y);
   return;
  }
  if(game.phase==='running'){game.jump();return;}
@@ -570,17 +603,28 @@ $('scene').onpointerdown=e=>{
  game.moves.clear();
 };
 $('scene').onpointermove=e=>{
- if(game.phase!=='siege'||!$('sheet').hidden||!e.isPrimary)return;
- if(e.pointerType!=='mouse'&&!e.currentTarget.hasPointerCapture(e.pointerId))return;
+ if(game.phase!=='siege'||game.siege.status!=='fighting'||!$('sheet').hidden)return;
+ if(siegePointer?e.pointerId!==siegePointer.id:e.pointerType!=='mouse')return;
  const {x,y}=siegePoint(e);
  game.siege.aim(x,y);
 };
 $('scene').onpointerup=e=>{
- if(game.phase==='siege'){if(e.pointerType!=='mouse')game.siege.aimAngle=null;return;}
+ if(game.phase==='siege'){
+  if(e.pointerId!==siegePointer?.id)return;
+  siegePointer=null;
+  if($('sheet').hidden&&game.siege.status==='fighting'){
+   const {x,y}=siegePoint(e);
+   game.siege.aim(x,y);
+   game.siege.fire();
+  }
+  if(e.pointerType!=='mouse')game.siege.aimPoint=null;
+  return;
+ }
  game.release();
 };
-$('scene').onpointercancel=()=>{lastCampTap=null;if(game.siege)game.siege.aimAngle=null;else game.release();};
-$('scene').onpointerleave=()=>{if(game.siege)game.siege.aimAngle=null;};
+$('scene').onpointercancel=e=>{lastCampTap=null;if(!game.siege)game.release();else if(e.pointerId===siegePointer?.id)cancelSiegeAim();};
+$('scene').onlostpointercapture=e=>{if(e.pointerId===siegePointer?.id)cancelSiegeAim();};
+$('scene').onpointerleave=e=>{if(!siegePointer&&game.siege&&e.pointerType==='mouse')game.siege.aimPoint=null;};
 $('siege-pause').onclick=()=>{action('pause');};
 
 function holdControl(button,down,up){
@@ -594,7 +638,7 @@ function holdControl(button,down,up){
 }
 holdControl($('touch-jump'),()=>game.jump(),()=>game.release());holdControl($('touch-fly'),()=>{game.jet=true;},()=>{game.jet=false;});
 $('touch-pause').onclick=()=>{game.pause();touch();renderMenu();};
-function suspend(){game.moves.clear();game.target=null;if(['running','waiting','countdown'].includes(game.phase)||['fighting','waiting'].includes(game.siege?.status))game.pause();game.saveCheckpoint();renderMenu();}
+function suspend(){game.moves.clear();game.target=null;cancelSiegeAim();if(['running','waiting','countdown'].includes(game.phase)||['fighting','waiting'].includes(game.siege?.status))game.pause();game.saveCheckpoint();renderMenu();}
 addEventListener('blur',suspend);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});addEventListener('pagehide',()=>{try{if(game.phase==='siege')game.camp();else game.settle();}catch{}});
 function resize(){const r=$('world').getBoundingClientRect();sceneWidth=Math.max(1,r.width);sceneHeight=Math.max(1,r.height);}new ResizeObserver(resize).observe($('world'));resize();
 let pendingPaintTime=0;
@@ -663,7 +707,7 @@ function paintSiegeHud(){
  setText('siege-pause',t('Pause'));
  const latest=siege.latestEnemy;
  setText('siege-latest',latest?t('Incoming: %1 · %2 sats',t(latest.name),int(latest.sats)):'');
- setText('siege-input-hint',t(touchMedia.matches?'Drag to aim · Tap the rune as its rings meet':'Aim with mouse or arrows · Click the rune or press Space on the beat'));
+ setText('siege-input-hint',t(touchMedia.matches?'Release to shoot · Tap the rune with a second finger as its rings meet':'Click to shoot · Press Space as the rune rings meet'));
  setText('siege-feedback',t(beatLabels[siege.beatFeedback]||''));
 }
 function paintStationLabels(campView){
@@ -701,11 +745,12 @@ function frame(now){try{const dt=Math.min(.1,(now-last)/1000);last=now;if(adminT
  paintSiegeHud();
  const touchMode=touchMedia.matches||sceneWidth<700;document.body.classList.toggle('mobile-playing',touchMode&&game.phase==='running'&&!overlay);setHidden('touch-controls',!touchMode||game.phase!=='running'||!!overlay);setText('touch-pause',t('Pause'));setText('touch-jump',t(game.y>0&&game.skills.double&&game.doubleCooldown<=0&&!game.airUsed?'Double Jump':'Jump'));setText('touch-fly',t('Fly'));setHidden('touch-fly',!game.skills.jetpack);const fly=$('touch-fly');if(fly.disabled!==(game.fuel<=0))fly.disabled=game.fuel<=0;paintScene(campView,touchMode,paintDt);
  if(overlay==='settings'&&$('frame-rate-status'))setText('frame-rate-status',frameRateStatus());
- setHidden('inventory',game.phase!=='camp');setText('inventory',t('Inventory'));setText('wallet',adminTest?'∞':coin(game.p.coins));setHidden('verified',adminTest||recorded||game.phase!=='camp'||verified.active||!game.p.character.name);setText('verified','Ranked');setText('settings',t('Settings'));setHidden('account',!accountAvailable||verified.active||!['creation','camp'].includes(game.phase));setText('account',t('Nostr account'));setHidden('settings',verified.active);setText('fullscreen',t('Fullscreen'));setText('leave-fullscreen',t('Exit fullscreen'));setText('leaderboard',t('Leaderboard'));setText('keys',t(game.phase==='siege'?'Arrows · Space · Esc':'WASD / arrows · E · Esc'));setText('hud',game.phase==='camp'?t(adminTest?'ADMIN TEST · Unlimited coins · No leaderboard':'Base Camp'):['creation','siege'].includes(game.phase)?'':int(Math.floor(game.distance))+' m · '+t(game.region().name)+'\n'+int(Math.floor(game.time))+' s · '+coin(Math.floor(game.earned))+' · '+t('Rescue')+': '+game.rescues+(game.skills.jetpack?' · '+t(touchMode?'Fuel %1 s · hold Fly':'Fuel %1 s · hold F',new Intl.NumberFormat(language,{minimumFractionDigits:1,maximumFractionDigits:1}).format(game.fuel)):'')+'\n'+(adminTest?t('ADMIN TEST · Unlimited coins · No leaderboard'):verified.active?t(verified.failed?'Verified sync paused. Reconnecting…':'VERIFIED · SERVER PROFILE'):game.demo?t('TRAINING · NO REWARDS'):game.replay?t('RECORDED DATA · NOT LIVE'):t('REAL TRANSACTIONS'))+'\n'+Object.entries(game.skills).map(([id,rank])=>id==='double'?(game.doubleCooldown>0?t('Double Jump · %1 s',Math.ceil(game.doubleCooldown)):t('Double Jump ready')):t(game.find('skills',id).name)+' '+rank).join(' · '));
+ setHidden('inventory',game.phase!=='camp');setText('inventory',t('Inventory'));setText('wallet',adminTest?'∞':coin(game.p.coins));setHidden('verified',adminTest||recorded||game.phase!=='camp'||verified.active||!game.p.character.name);setText('verified','Ranked');setText('settings',t('Settings'));setHidden('account',!accountAvailable||verified.active||!['creation','camp'].includes(game.phase));setText('account',t('Nostr account'));setHidden('settings',verified.active);setText('fullscreen',t('Fullscreen'));setText('leave-fullscreen',t('Exit fullscreen'));setText('leaderboard',t('Leaderboard'));setText('keys',t(game.phase==='siege'?'Arrows · Enter · Space · Esc':'WASD / arrows · E · Esc'));setText('hud',game.phase==='camp'?t(adminTest?'ADMIN TEST · Unlimited coins · No leaderboard':'Base Camp'):['creation','siege'].includes(game.phase)?'':int(Math.floor(game.distance))+' m · '+t(game.region().name)+'\n'+int(Math.floor(game.time))+' s · '+coin(Math.floor(game.earned))+' · '+t('Rescue')+': '+game.rescues+(game.skills.jetpack?' · '+t(touchMode?'Fuel %1 s · hold Fly':'Fuel %1 s · hold F',new Intl.NumberFormat(language,{minimumFractionDigits:1,maximumFractionDigits:1}).format(game.fuel)):'')+'\n'+(adminTest?t('ADMIN TEST · Unlimited coins · No leaderboard'):verified.active?t(verified.failed?'Verified sync paused. Reconnecting…':'VERIFIED · SERVER PROFILE'):game.demo?t('TRAINING · NO REWARDS'):game.replay?t('RECORDED DATA · NOT LIVE'):t('REAL TRANSACTIONS'))+'\n'+Object.entries(game.skills).map(([id,rank])=>id==='double'?(game.doubleCooldown>0?t('Double Jump · %1 s',Math.ceil(game.doubleCooldown)):t('Double Jump ready')):t(game.find('skills',id).name)+' '+rank).join(' · '));
  paintStationLabels(campView);
  const nearby=campView?game.nearby():'';
  const campMenuOpen=!campView||!!overlay||!!game.station||!!game.p.announcements.length;
- setHidden('camp-gate',campMenuOpen||nearby==='portal');setText('camp-gate',t('Walk to gate →'));
+ setHidden('camp-gate',campMenuOpen||(recorded&&nearby==='portal'));setText('camp-gate',t(recorded?'Walk to gate →':'Defend the shrine'));
+ setHidden('forest-run',!campView||verified.active||recorded);setText('forest-run',t('Forest run'));
  setHidden('interact',campMenuOpen||!nearby);setText('interact',t(touchMode?'Open %1':'E · %1',t(stationNames[nearby]||'')));setText('connection',net==='replay'?t('Recorded data · no permanent rewards'):net==='live'?t('Live: recent transactions · %1 available',game.q.pending.length):net==='offline'?t('Source unavailable · waiting for connection'):t('Connecting to mempool.space…'));
  if(game.phase==='over'&&!game.demo&&!game.replay&&game.hit.txid!==lastHit){lastHit=game.hit.txid;const id=lastHit;fetch('/api/tx/'+id+'/status').then(r=>r.ok?readJson(r,16384):null).then(status=>{if(game.hit.txid===id&&typeof status?.confirmed==='boolean'){game.hit.status=status.confirmed?'confirmed':'pending';touch();}}).catch(()=>{});}renderMenu();}catch(e){showError(e.message);}requestAnimationFrame(frame);}requestAnimationFrame(frame);
 const feed=new TransactionFeed({recorded,queue:()=>game.q,active:()=>!game.demo&&(['running','waiting','connecting','countdown','select'].includes(game.phase)||(game.phase==='siege'&&!['over','completed'].includes(game.siege.status))),visible:()=>!document.hidden&&!verified.active,receive:rows=>{if(!verified.active)game.receive(rows);},status:value=>{net=value;$('connection').dataset.status=value;}});

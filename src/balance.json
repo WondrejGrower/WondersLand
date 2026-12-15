@@ -1,9 +1,10 @@
 {
   "balanceVersion": "wl-0.3-journey-12",
   "siege": {
-    "version": "wl-siege-1",
+    "version": "wl-siege-2",
     "health": 100,
-    "damage": 15,
+    "damage": 18,
+    "blastRadius": 31,
     "attackInterval": 0.55,
     "beatInterval": 4.2,
     "beatLead": 1.05,

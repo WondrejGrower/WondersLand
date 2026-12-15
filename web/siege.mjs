@@ -21,7 +21,7 @@ export class Siege {
   this.cleared = this.kills = this.goldMilli = this.totalSpawns = 0;
   this.attackTimer = this.time = this.hurt = 0;
   this.angle = this.queue.random() * Math.PI * 2;
-  this.aimAngle = null;
+  this.aimPoint = null;
   this.beatTimer = 1.65;
   this.combo = this.bestCombo = this.timedHits = 0;
   this.beat = null;
@@ -32,6 +32,8 @@ export class Siege {
   this.offers = [];
   this.enemies = [];
   this.flashes = [];
+  this.shots = [];
+  this.impacts = [];
   this.savedGold = this.savedKills = this.savedWave = 0;
   this.drops = [];
   this.nextLoot = rules.firstLootKill;
@@ -43,13 +45,20 @@ export class Siege {
   this.groupSize = Math.min(5, 3 + Math.floor((this.wave - 1) / 2));
   this.groupRemaining = this.groupSize;
   this.spawnTimer = this.wave === 1 ? .35 : .8;
+  this.attackTimer = 0;
+  this.shots.length = 0;
+  this.impacts.length = 0;
   this.beat = null;
   this.beatTimer = 1.65;
   this.status = this.queue.pending.length ? 'fighting' : 'waiting';
  }
 
  aim(x, y) {
-  this.aimAngle = Math.hypot(x, y) > .5 ? Math.atan2(y, x) : null;
+  const { width, height } = siegeField;
+  this.aimPoint = {
+   x: Math.max(-width / 2, Math.min(width / 2, x)),
+   y: Math.max(-height / 2, Math.min(height / 2, y))
+  };
  }
 
  pause() {
@@ -58,7 +67,7 @@ export class Siege {
   } else if (['fighting', 'waiting'].includes(this.status)) {
    this.resumeStatus = this.status;
    this.status = 'paused';
-   this.aimAngle = null;
+   this.aimPoint = null;
   }
  }
 
@@ -68,6 +77,11 @@ export class Siege {
 
  get damage() {
   return Math.round(this.rules.damage * (1 + .0115 * (this.levels.strength || 0) + this.effect('ember') / 100));
+ }
+
+ get attackDelay() {
+  const haste = .006 * (this.levels.agility || 0) + this.effect('quickdraw') / 100;
+  return this.rules.attackInterval / (1 + haste);
  }
 
  get gold() {
@@ -111,7 +125,7 @@ export class Siege {
   const perfect = Math.abs(beat.until) <= this.rules.perfectWindow;
   const enemy = this.enemies.includes(beat.target) ? beat.target : this.enemies[0];
   if (enemy) {
-   this.strike(enemy, Math.round(this.damage * (perfect ? 2.5 : 1.6)), beat, true, true);
+   this.strike(enemy, Math.round(this.damage * (perfect ? 2.5 : 1.6)), beat, true);
    this.collectKills();
   }
   this.health = Math.min(this.maxHealth, this.health + (perfect ? 5 : 2));
@@ -153,40 +167,40 @@ export class Siege {
   this.totalSpawns++;
  }
 
- shoot() {
-  let target = null, best = Infinity;
-  const ax = Math.cos(this.aimAngle), ay = Math.sin(this.aimAngle);
-  for (const enemy of this.enemies) {
-   const distance = Math.hypot(enemy.x, enemy.y);
-   const alignment = (enemy.x * ax + enemy.y * ay) / distance;
-   if (this.aimAngle !== null && alignment < .74) continue;
-   const priority = distance * (this.aimAngle !== null ? 2 - alignment : 1);
-   if (priority < best) {
-    target = enemy;
-    best = priority;
-   }
-  }
-  if (!target) return false;
-  this.facingLeft = target.x < 0;
-  const damage = this.damage;
-  const haste = .006 * (this.levels.agility || 0) + this.effect('quickdraw') / 100;
-  this.attackTimer = this.rules.attackInterval / (1 + haste);
-  this.strike(target, damage, { x: 0, y: -11 }, false);
-  const limit = this.effect('fork');
-  if (!limit) return true;
-  const range = arcRadius + .35 * (this.levels.magnet || 0);
-  const neighbors = this.enemies.filter(enemy => enemy !== target && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= range);
-  neighbors.sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y));
-  for (const enemy of neighbors.slice(0, limit)) this.strike(enemy, Math.ceil(damage / 2), target, true);
+ fire() {
+  if (this.status !== 'fighting' || this.attackTimer > 0 || !this.aimPoint) return false;
+  const { x, y } = this.aimPoint;
+  this.facingLeft = x < 0;
+  this.attackTimer = this.attackDelay;
+  this.shots.push({ x, y, age: 0, duration: Math.min(.32, .12 + Math.hypot(x, y) / 1400) });
   return true;
  }
 
- strike(enemy, damage, from, arc, beat = false) {
+ impact({ x, y }) {
+  this.impacts.push({ x, y, age: 0 });
+  const distance = enemy => Math.hypot(enemy.x - x, enemy.y - enemy.radius / 2 - y);
+  const hits = this.enemies.filter(enemy => distance(enemy) <= this.rules.blastRadius + enemy.radius / 2);
+  if (!hits.length) return;
+  const damage = this.damage;
+  for (const enemy of hits) this.strike(enemy, damage);
+  const limit = this.effect('fork');
+  if (limit) {
+   const target = hits.reduce((closest, enemy) => distance(enemy) < distance(closest) ? enemy : closest);
+   const arcDistance = enemy => Math.hypot(enemy.x - target.x, enemy.y - target.y);
+   const range = arcRadius + .35 * (this.levels.magnet || 0);
+   const neighbors = this.enemies.filter(enemy => !hits.includes(enemy) && arcDistance(enemy) <= range);
+   neighbors.sort((a, b) => arcDistance(a) - arcDistance(b));
+   for (const enemy of neighbors.slice(0, limit)) this.strike(enemy, Math.ceil(damage / 2), target);
+  }
+  this.collectKills();
+ }
+
+ strike(enemy, damage, from = null, beat = false) {
   enemy.health -= damage;
   enemy.flash = .12;
-  const frozen = this.ranks.frost && (!arc || (this.ranks.frost >= 2 && this.ranks.fork >= 2));
+  const frozen = this.ranks.frost && (!from || (this.ranks.frost >= 2 && this.ranks.fork >= 2));
   if (frozen) enemy.frost = 2;
-  this.flashes.push({ x: from.x, y: from.y, toX: enemy.x, toY: enemy.y - enemy.radius / 2, age: 0, arc, frozen, beat });
+  if (from) this.flashes.push({ x: from.x, y: from.y, toX: enemy.x, toY: enemy.y - enemy.radius / 2, age: 0, beat });
  }
 
  collectKills() {
@@ -207,7 +221,7 @@ export class Siege {
    return;
   }
   this.status = 'upgrade';
-  this.aimAngle = null;
+  this.aimPoint = null;
   this.beat = null;
   const pool = this.rules.skills.filter(skill => (this.ranks[skill.id] || 0) < skill.effects.length);
   const count = this.queue.random() < .007 * (this.levels.luck || 0) ? 4 : 3;
@@ -224,7 +238,9 @@ export class Siege {
   if (this.status !== 'fighting') return;
   if (this.remaining && !this.enemies.length && !this.queue.pending.length) {
    this.status = this.queue.used.size >= 10000 ? 'completed' : 'waiting';
-   this.aimAngle = null;
+   this.aimPoint = null;
+   this.shots.length = 0;
+   this.impacts.length = 0;
    this.beat = null;
    this.feedbackTimer = 0;
    return;
@@ -232,6 +248,7 @@ export class Siege {
   this.time += dt;
   this.hurt = Math.max(0, this.hurt - dt);
   if (this.flashes.length) this.flashes = this.flashes.filter(flash => (flash.age += dt) < .20);
+  if (this.impacts.length) this.impacts = this.impacts.filter(impact => (impact.age += dt) < .26);
   this.spawnTimer -= dt;
   if (this.remaining && this.spawnTimer <= 0) {
    const row = this.queue.take();
@@ -246,7 +263,12 @@ export class Siege {
    }
   }
   this.attackTimer = Math.max(0, this.attackTimer - dt);
-  if (!this.attackTimer && this.enemies.length && this.shoot()) this.collectKills();
+  if (this.shots.length) this.shots = this.shots.filter(shot => {
+   shot.age += dt;
+   if (shot.age < shot.duration) return true;
+   this.impact(shot);
+   return false;
+  });
   this.markBeat(dt);
   for (const enemy of this.enemies) {
    enemy.previousX = enemy.x;

@@ -194,6 +194,9 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
   #siege-hud { top: 4px; left: 8px; width: min(190px, 30%); transform: none; }
   #siege-controls { bottom: 4px; }
 }
+@media (orientation: landscape) and (max-height: 430px) {
+  #siege-controls { left: auto; right: 8px; width: min(174px, 26%); transform: none; text-align: left; }
+}
 #stations { position: absolute; inset: 0; pointer-events: none; }
 #stations span {
   position: absolute;
@@ -230,8 +233,8 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 #camp-gate {
   min-height: 44px;
   padding-inline: 20px;
-  background: #a9ae81;
-  border-color: #d8d4a8;
+  background: #e4c589;
+  border-color: #f0d7a2;
   color: #17201a;
   font-size: 14px;
   font-weight: 750;
@@ -239,7 +242,7 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 }
 
 @media (hover: hover) {
-  #camp-gate:hover { background: #bdc097; border-color: #ece3bc; }
+  #camp-gate:hover { background: #f4d8a1; border-color: #f5dfb0; }
 }
 
 #camp-gate:focus-visible { outline-color: #263424; }
