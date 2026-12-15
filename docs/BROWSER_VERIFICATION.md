@@ -410,3 +410,13 @@ portrait and landscape checks, npm audit and checked deploy dry-run passed.
 The Supabase deployment connector returned an internal error. The client
 input release uses the existing progress format and Journey-12 Ranked
 protocol. Production account sessions and the Ranked API responded normally.
+
+## Held mouse aim · 2026-12-15
+
+Cloudflare release `5b816c7` served matching application and Czech copy.
+Production Chromium confirmed that dragging a held mouse button onto a live
+mempool enemy fires before release, and that Space still triggers the rune
+during the hold. The landscape multitouch flow also passed. Local Chromium
+verified a single click, release cancellation and mobile portrait controls.
+Desktop WebKit verified firing during a real held mouse drag. All 98 tests,
+npm audit and the checked deploy dry-run passed.
