@@ -356,3 +356,18 @@ All 88 Node tests and the checked deploy dry-run passed. Chromium verified
 sharp sprites under fractional scaling, jump progression, keyboard, mouse
 and touch timing, the mobile and full game journeys, and the Ranked flow.
 The physics tests produced identical results at simulated 60 and 144 FPS.
+
+## Mempool Siege · 2026-12-15
+
+Cloudflare release `7f4d4e8` served byte-identical copies of the tested
+HTML, app, simulation, renderer, styles, balance and Czech translations.
+Supabase Edge Function `wondersland` v12 was active on player epoch 2.
+Production health, anonymous Nostr session and the Ranked leaderboard
+responded successfully with Journey-12 rules.
+
+An isolated guest browser on desktop and mobile entered the production
+Siege through the camp gate, matched an enemy's satoshi amount to a live
+mempool response, chose an upgrade after wave one and saved the rewards.
+The local PostgreSQL account test restored the Siege record and discovered
+skills in a second Nostr session. All 94 tests, the local browser journeys,
+npm audit and the checked deploy dry-run with Wrangler 4.173.1 passed.
